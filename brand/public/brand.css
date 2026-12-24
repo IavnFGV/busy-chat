@@ -104,6 +104,32 @@
   --cpd-color-bg-action-primary-hovered: var(--cpd-color-green-1000);
   --cpd-color-bg-action-primary-pressed: var(--cpd-color-green-1100);
 }
+[class*="cpd-theme-light"] {
+  --brand-blue: #2F6FD0;
+  --brand-pink: #D6478A;
+  --brand-eye: #DD9A12;
+}
+[class*="cpd-theme-dark"] {
+  --brand-blue: #8FBFFF;
+  --brand-pink: #FF9CC8;
+  --brand-eye: #FFD25E;
+}
+/* Маленькие цветки в чате: не ловят мышь и не меняют высоту строк. */
+.brand-bud {
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.mx_WhoIsTypingTile_label {
+  flex: 0 1 auto;
+  color: var(--cpd-color-text-secondary);
+}
+.mx_WhoIsTypingTile .brand-bud {
+  margin-inline-start: 6px;
+}
+.mx_IncomingCallToast_title:has(> .brand-bud) {
+  grid-template-columns: auto auto 1fr auto;
+}
 /* Подсказка в тёмной теме светлая, а вторую строку в ней Element красит как на тёмном. */
 .cpd-theme-dark [class*="_tooltip_"] .cpd-theme-dark {
   color: #4D4945;
@@ -118,6 +144,10 @@
 .mx_HomePage_default .brand-flower {
   width: 48px;
   margin: 0 auto;
+}
+/* Вход и регистрация: сервер один, выбирать нечего. Ошибки сервера Element пишет отдельно, выше этого блока. */
+.mx_AuthBody .mx_ServerPicker {
+  display: none;
 }
 /* Плитки домашней страницы у Element всегда с белым текстом, а главный цвет тёмной темы светлый. */
 .mx_HomePage_default_buttons .mx_AccessibleButton,
