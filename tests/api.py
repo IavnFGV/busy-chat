@@ -8,7 +8,7 @@ import urllib.request
 
 BASE = "https://127.0.0.1:8443"
 CTX = ssl._create_unverified_context()
-HS = "busy-garden.internal"
+HS = "forget-me-not"
 
 
 def call(method, path, body=None, token=None, raw=False, headers=None):

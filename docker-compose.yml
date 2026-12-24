@@ -29,7 +29,7 @@ services:
       busy-chat.config: ${CONFIG_HASH:-}
     networks:
       default:
-        aliases: [busy-garden.internal]
+        aliases: [forget-me-not]
       edge:
         aliases: [busy-chat-app]
 

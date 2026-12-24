@@ -58,7 +58,7 @@ async function room() {
     const r = await api.put(`/_matrix/client/v3/profile/${login.user_id}/displayname`, { data: { displayname: name }, headers: { Authorization: `Bearer ${login.access_token}` } });
     check(r.ok(), `имя: ${r.status()}`);
   }
-  const { room_id } = await post('createRoom', { preset: 'private_chat', name: 'Дом', invite: [`@${USER}:busy-garden.internal`] }, tokens[OTHER]);
+  const { room_id } = await post('createRoom', { preset: 'private_chat', name: 'Дом', invite: [`@${USER}:forget-me-not`] }, tokens[OTHER]);
   await post(`join/${room_id}`, {}, tokens[USER]);
   for (const user of [USER, OTHER]) await post('logout', {}, tokens[user]);
   return room_id;

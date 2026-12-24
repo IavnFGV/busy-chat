@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVER_NAME = "busy-garden.internal"  # часть каждого аккаунта: менять нельзя
+SERVER_NAME = "forget-me-not"  # часть каждого аккаунта: менять нельзя
 SECRETS = ["postgres_password", "registration_shared_secret", "macaroon_secret_key",
            "form_secret", "livekit_secret", "lk_as_token", "lk_hs_token"]
 

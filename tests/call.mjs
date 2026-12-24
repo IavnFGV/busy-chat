@@ -29,7 +29,7 @@ async function prepare() {
     tokens[user] = (await post('login', { type: 'm.login.password', identifier: { type: 'm.id.user', user }, password: `test-pass-${user}` })).access_token;
   }
   const { room_id } = await post('createRoom', { preset: 'trusted_private_chat', is_direct: true,
-    invite: [`@${MARIA}:busy-garden.internal`] }, tokens[PAVEL]);
+    invite: [`@${MARIA}:forget-me-not`] }, tokens[PAVEL]);
   await post(`join/${room_id}`, {}, tokens[MARIA]);
   // Эти входы без ключей шифрования: выходим, чтобы не мешали.
   for (const user of [PAVEL, MARIA]) await post('logout', {}, tokens[user]);
