@@ -9,6 +9,29 @@ services:
     networks:
       edge: {aliases: [chat.test]}
       default: {aliases: [chat.test]}
+  # Вместо egress-proxy из infra-vps и самого Telegram: tests/telegram.py. Бот об этом не знает.
+  telegram:
+    profiles: [invite-bot]
+    image: ghcr.io/element-hq/synapse:v1.167.1
+    entrypoint: ["python", "-B", "/telegram.py"]
+    init: true
+    ports: ["127.0.0.1:8444:8444"]
+    volumes:
+      - ./tests/telegram.py:/telegram.py:ro
+      - ${BUSY_CHAT_DATA_DIR}/tls:/tls:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8444/sent"]
+      interval: 5s
+      start_period: 30s
+      start_interval: 1s
+    networks:
+      default:
+      invite-bot-egress: {aliases: [egress-proxy]}
+  invite-bot:
+    environment:
+      SSL_CERT_FILE: /tls/tls-telegram-ca.crt
+    volumes:
+      - ${BUSY_CHAT_DATA_DIR}/tls:/tls:ro
   livekit:
     ports: !override
       - "127.0.0.1:7881:7881/tcp"

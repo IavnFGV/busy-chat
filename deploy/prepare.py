@@ -6,6 +6,7 @@
 """
 import base64
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -16,6 +17,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "invites"))
+from invites import bot_password  # noqa: E402
+
 SERVER_NAME = "forget-me-not"  # часть каждого аккаунта: менять нельзя
 SECRETS = ["postgres_password", "registration_shared_secret", "macaroon_secret_key",
            "form_secret", "livekit_secret", "lk_as_token", "lk_hs_token"]
@@ -52,6 +56,31 @@ def write(path, text, mode=0o600):
     os.chmod(path, mode)
 
 
+def bot_settings():
+    """Токен бота приглашений и ID владельца из deploy/secrets.env. Не вышло – бот выключен, чат ставится как обычно."""
+    values = {**read_env(ROOT / "deploy/secrets.env"), **os.environ}
+    out = []
+    for name in ("INVITE_BOT_TOKEN", "INVITE_BOT_OWNER_ID"):
+        value = values.get(name, "")
+        if value.startswith("enc:"):   # как deploy/render-env.sh в ops-agent
+            key = os.environ.get("INFRA_MASTER_KEY_FILE", "/opt/infra-secrets/master.key")
+            run = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-base64", "-A", "-pass", f"file:{key}"],
+                                 input=value[4:].encode(), capture_output=True)
+            if run.returncode:
+                return None, f"{name} не расшифровать ключом {key}"
+            value = run.stdout.decode(errors="replace").strip()
+        out.append(value)
+    if not all(out):
+        return None, "в deploy/secrets.env нет токена или ID владельца"
+    if not re.fullmatch(r"\d+:[\w-]+", out[0], re.ASCII) or not re.fullmatch(r"\d+", out[1], re.ASCII):
+        return None, "токен или ID владельца не похожи на настоящие"
+    network = os.environ.get("EGRESS_NETWORK", "egress-busy-chat-invite-bot")
+    run = subprocess.run(["docker", "network", "inspect", network, "--format", "{{.Internal}}"], capture_output=True, text=True)
+    if run.stdout.strip() != "true":
+        return None, f"нет закрытой сети {network}: сначала выпустите infra-vps"
+    return out, "включён"
+
+
 def make_cert(host, folder, name):
     """Свой центр сертификации и сертификат для host; ключ центра сразу выбрасывается."""
     ec = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes"]
@@ -60,6 +89,7 @@ def make_cert(host, folder, name):
         ext.write_text(f"subjectAltName=DNS:{host}\nbasicConstraints=critical,CA:FALSE\n")
         for cmd in (
             ["req", "-x509", *ec, "-days", "7300", "-subj", f"/CN=busy-chat CA {host}",
+             "-addext", "keyUsage=critical,keyCertSign,cRLSign",   # без этого Python 3.13 такой центр не примет
              "-keyout", f"{tmp}/ca.key", "-out", str(folder / f"{name}-ca.crt")],
             ["req", *ec, "-subj", f"/CN={host}", "-keyout", str(folder / f"{name}.key"), "-out", f"{tmp}/csr"],
             ["x509", "-req", "-in", f"{tmp}/csr", "-CA", str(folder / f"{name}-ca.crt"), "-CAkey", f"{tmp}/ca.key",
@@ -120,6 +150,10 @@ def main():
     files["router/internal.crt"] = sec["internal.crt"]
     files["lk-jwt/ca/internal-ca.crt"] = sec["internal-ca.crt"]
     files["router/internal.key"] = sec["internal.key"]
+    bot, reason = bot_settings()
+    files["invite-bot/bot.json"] = json.dumps(
+        {"token": bot[0], "owner": bot[1], "address": f"https://{host}",
+         "db_password": bot_password(sec["postgres_password"])} if bot else {})
     # Эти контейнеры читают не от uid 1000. Снаружи файлы закрывает сам каталог config (0700).
     public = ("web/", "router/", "postgres/")
     cfg.mkdir(exist_ok=True)
@@ -130,15 +164,19 @@ def main():
     digest = hashlib.sha256()
     for target in sorted(files):
         digest.update(target.encode() + b"\0" + files[target].encode() + b"\0")
-    for path in [ROOT / "config/router/default.conf", *sorted(p for p in brand.rglob("*") if p.is_file())]:
+    for path in [ROOT / "config/router/default.conf", *sorted(ROOT.glob("invites/*.py")),
+                 *sorted(p for p in brand.rglob("*") if p.is_file())]:
         digest.update(str(path.relative_to(ROOT)).encode() + b"\0" + path.read_bytes() + b"\0")
     env = ROOT / ".env"
     kept = [l for l in (env.read_text().splitlines() if env.exists() else [])
-            if not l.startswith(("CONFIG_HASH=", "BUSY_CHAT_DATA_DIR=", "STACK_UID=", "STACK_GID="))]
+            if not l.startswith(("CONFIG_HASH=", "BUSY_CHAT_DATA_DIR=", "STACK_UID=", "STACK_GID=",
+                                 "COMPOSE_PROFILES="))]
     owner = data.stat()   # контейнеры работают от владельца данных, а не от зашитого номера
     write(env, "\n".join(kept + [f"STACK_UID={owner.st_uid}", f"STACK_GID={owner.st_gid}",
-                                 f"BUSY_CHAT_DATA_DIR={data}", f"CONFIG_HASH={digest.hexdigest()[:16]}"]) + "\n")
+                                 f"BUSY_CHAT_DATA_DIR={data}",
+                                 f"COMPOSE_PROFILES={'invite-bot' if bot else ''}", f"CONFIG_HASH={digest.hexdigest()[:16]}"]) + "\n")
     print(f"Настройки готовы: https://{host}, данные в {data}")
+    print(f"Бот приглашений: {reason if bot else 'выключен, ' + reason}")
 
 
 if __name__ == "__main__":

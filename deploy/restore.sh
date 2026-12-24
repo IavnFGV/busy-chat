@@ -53,6 +53,7 @@ fi
 python3 deploy/prepare.py
 docker network inspect "${EDGE_NETWORK:-edge}" >/dev/null 2>&1 || docker network create "${EDGE_NETWORK:-edge}"
 docker compose up -d --wait --wait-timeout 120 postgres
+# Права бота приглашений (--no-privileges) вернёт deploy/deploy.sh: на новом месте его роли ещё нет.
 # Разворачиваем до запуска Synapse: полный снимок, поверх него изменения.
 WORK="$(mktemp -d "${DATA_DIR}/.restore.XXXXXX")"
 trap 'rm -rf "${WORK}"' EXIT
@@ -66,6 +67,6 @@ if [[ -n "${BASE:-}" ]]; then
 else
   unpack copy.zst -o dump
 fi
-docker compose exec -T postgres pg_restore -h 127.0.0.1 -U synapse -d synapse --no-owner --exit-on-error < "${WORK}/dump"
+docker compose exec -T postgres pg_restore -h 127.0.0.1 -U synapse -d synapse --no-owner --no-privileges --exit-on-error < "${WORK}/dump"
 docker compose up -d --wait --wait-timeout 240
 echo "Готово. На новом сервере осталось: deploy/deploy.sh (адрес и сертификат)."
