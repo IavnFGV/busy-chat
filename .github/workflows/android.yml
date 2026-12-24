@@ -1,0 +1,128 @@
+name: Android
+
+# Своё приложение поверх Element X, см. android/README.md.
+# Обычный запуск даёт пробную сборку (отладочная подпись, отдельное приложение «Незабудка (проба)»).
+# Настоящий ключ берётся только на теге android-v* и при ручном запуске с галочкой.
+on:
+  push:
+    branches: ["**"]
+    paths: ["android/**", "brand/**", ".github/workflows/android.yml"]
+    tags: ["android-v*"]
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: Подписать настоящим ключом (выпуска не будет)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+env:
+  SIGNED: ${{ github.ref_type == 'tag' || inputs.signed == true }}
+
+jobs:
+  layer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: shellcheck -x android/*.sh
+      - name: Слой ложится, повторный запуск ничего не меняет
+        run: |
+          android/apply.sh "$RUNNER_TEMP/element-x"
+          android/apply.sh "$RUNNER_TEMP/element-x" | grep "уже наложен"
+      - name: Тег, версия и описание выпуска совпадают
+        if: github.ref_type == 'tag'
+        run: |
+          source android/upstream.env
+          release="${UPSTREAM_TAG#v}-build.$(cat android/BUILD)"
+          test "$GITHUB_REF_NAME" = "android-v$release" || { echo "::error::тег $GITHUB_REF_NAME, а в файлах android-v$release"; exit 1; }
+          test -s "android/releases/$release.md" || { echo "::error::нет описания android/releases/$release.md"; exit 1; }
+
+  build:
+    needs: layer
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # Та же память, что у сборок самого Element X на таком же runner (16 ГБ).
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8 -XX:+UseG1GC -Dkotlin.daemon.jvm.options=-Xmx4g
+    steps:
+      - uses: actions/checkout@v7
+      - name: Освободить место
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/chromium
+          df -h /
+      - uses: actions/setup-node@v7
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: 21}
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Кэш пишут ветки, выпуск его только читает.
+          cache-read-only: ${{ github.ref_type == 'tag' }}
+      - run: android/apply.sh "$RUNNER_TEMP/element-x"
+      - name: Ключ подписи
+        if: env.SIGNED == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE" || { echo "::error::нет секрета ANDROID_KEYSTORE_BASE64, см. android/README.md"; exit 1; }
+          (umask 077; base64 -d <<<"$KEYSTORE" >"$RUNNER_TEMP/forgetmenot.p12")
+          echo "FORGETMENOT_KEYSTORE=$RUNNER_TEMP/forgetmenot.p12" >>"$GITHUB_ENV"
+      - name: Собрать
+        env:
+          FORGETMENOT_HOMESERVER: ${{ vars.FORGETMENOT_HOMESERVER }}
+          FORGETMENOT_REPORT_URL: ${{ vars.REPORT_HUB_URL }}
+          FORGETMENOT_REPORT_TOKEN: ${{ secrets.REPORT_HUB_UPLOAD_TOKEN }}
+          FORGETMENOT_KEYSTORE_PASSWORD: ${{ env.SIGNED == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+        run: android/build.sh "$RUNNER_TEMP/element-x" "$RUNNER_TEMP/apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.SIGNED == 'true' && 'forget-me-not' || 'forget-me-not-TEST' }}
+          path: ${{ runner.temp }}/apk
+          if-no-files-found: error
+      - name: В APK то, что задумано
+        run: android/check.sh "$RUNNER_TEMP"/apk/*.apk
+      - name: Итог
+        run: |
+          {
+            echo "### $(basename "$RUNNER_TEMP"/apk/*.apk)"
+            [ "$SIGNED" = true ] || echo "**Пробная сборка с отладочной подписью.** Ставится рядом с настоящей, раздавать её не нужно."
+            cat "$RUNNER_TEMP"/apk/*.sha256
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {name: forget-me-not, path: apk}
+      - name: Черновик, сверка, публикация
+        run: |
+          release="${GITHUB_REF_NAME#android-v}"
+          (cd apk && sha256sum -c ./*.sha256)
+          # Повтор после сбоя: свой черновик заменяем, опубликованный выпуск не трогаем.
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$GITHUB_REF_NAME" --yes
+          fi
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --latest=false \
+            --title "Незабудка для Android $release" --notes-file "android/releases/$release.md" apk/*
+          gh release download "$GITHUB_REF_NAME" --dir check
+          diff -r apk check
+          gh release edit "$GITHUB_REF_NAME" --draft=false
