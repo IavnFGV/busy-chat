@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Ставит или обновляет чат на сервере. Запускает CI, можно и руками из каталога стека.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+DATA_DIR="${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}"
+REGISTER="${REGISTER_HELPER:-/usr/local/bin/infra-vps-register}"
+
+sudo install -d -o 1000 -g 1000 -m 0711 "${DATA_DIR}"
+sudo install -d -o 1000 -g 1000 -m 0755 /srv/drive-sync/services/busy-chat
+python3 deploy/prepare.py
+docker network inspect edge >/dev/null 2>&1 || docker network create edge
+docker compose pull --quiet
+docker compose up -d --remove-orphans --wait --wait-timeout 240
+# Стек уже отвечает в сети edge: nginx не примет настройку, пока имя не разрешается.
+sudo "${REGISTER}" --card "${PWD}/infra/service.env" --service-dir "${PWD}"
+docker compose ps

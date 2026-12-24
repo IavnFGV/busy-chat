@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Скрипты без ошибок
+        run: |
+          shellcheck deploy/*.sh scripts/*.sh tests/*.sh infra/scheduled-tasks/*.sh
+          python3 -m py_compile deploy/prepare.py tests/api.py
+
+  # Весь чат целиком: вход, файл 30 МБ, видеозвонок двух браузеров, копия, восстановление.
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: tests/run.sh
+      - name: Снимки, если не вышло
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with: {name: call, path: tests/results}
+
+  deploy:
+    needs: [scripts, stack]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: deploy-busy-chat-production
+      cancel-in-progress: false
+    env:
+      DEPLOY_SHA: ${{ github.sha }}
+    steps:
+      - name: Require trusted SSH host fingerprint
+        env:
+          VPS_HOST_FINGERPRINT: ${{ secrets.VPS_HOST_FINGERPRINT }}
+        run: test -n "$VPS_HOST_FINGERPRINT"
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          port: ${{ secrets.VPS_PORT }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          fingerprint: ${{ secrets.VPS_HOST_FINGERPRINT }}
+          envs: DEPLOY_SHA
+          command_timeout: 15m
+          script: |
+            set -euo pipefail
+            SERVICE_DIR=/opt/dockge/stacks/busy-chat
+            sudo mkdir -p "${SERVICE_DIR}"
+            sudo chown "${USER}:${USER}" "${SERVICE_DIR}"
+            if [ ! -d "${SERVICE_DIR}/.git" ]; then
+              git clone --branch main --single-branch "https://github.com/${{ github.repository }}.git" "${SERVICE_DIR}"
+            fi
+            cd "${SERVICE_DIR}"
+            test "$(git branch --show-current)" = main
+            git fetch --no-tags origin "${DEPLOY_SHA}"
+            if [ "$(git rev-parse HEAD)" != "${DEPLOY_SHA}" ] && git merge-base --is-ancestor "${DEPLOY_SHA}" HEAD; then
+              echo "[deploy] ${DEPLOY_SHA} is older than deployed $(git rev-parse --short HEAD); skipping"
+              exit 0
+            fi
+            git merge --ff-only "${DEPLOY_SHA}"
+            deploy/deploy.sh </dev/null

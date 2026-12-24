@@ -1,0 +1,128 @@
+name: busy-chat
+
+# Стек: /opt/dockge/stacks/busy-chat. Контракт infra-vps: без container_name, наружу через сеть edge.
+# Настройки и секреты готовит deploy/prepare.py в ${BUSY_CHAT_DATA_DIR}.
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
+services:
+  # Единственная точка входа для nginx из infra-vps: раздаёт запросы по путям.
+  router:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    mem_limit: 64m
+    logging: *logging
+    volumes:
+      - ./config/router:/etc/nginx/conf.d:ro
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/router:/run/router:ro
+    expose: ["8080"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/router-health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+    labels:
+      busy-chat.config: ${CONFIG_HASH:-}
+    networks:
+      default:
+        aliases: [busy-garden.internal]
+      edge:
+        aliases: [busy-chat-app]
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    shm_size: 128m
+    logging: *logging
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=30"]
+    environment:
+      POSTGRES_USER: synapse
+      POSTGRES_DB: synapse
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --lc-collate=C --lc-ctype=C
+    volumes:
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/postgres:/var/lib/postgresql/data
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/postgres:/run/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U synapse -d synapse"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  synapse:
+    image: ghcr.io/element-hq/synapse:v1.167.1
+    restart: unless-stopped
+    user: "1000:1000"
+    mem_limit: 768m
+    logging: *logging
+    environment:
+      SYNAPSE_CONFIG_PATH: /config/homeserver.yaml
+    volumes:
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/synapse:/config:ro
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/media:/media
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8008/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+      start_interval: 2s
+    labels:
+      busy-chat.config: ${CONFIG_HASH:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  # Медиасервер звонков: пересылает потоки, не перекодирует. Порты 7881/tcp и 7882/udp идут мимо nginx.
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    restart: unless-stopped
+    user: "1000:1000"
+    mem_limit: 512m
+    logging: *logging
+    command: ["--config", "/config/livekit.yaml"]
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    volumes:
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/livekit:/config:ro
+    labels:
+      busy-chat.config: ${CONFIG_HASH:-}
+
+  # Пропуск в звонок: проверяет, что человек состоит в комнате.
+  lk-jwt-service:
+    image: ghcr.io/element-hq/lk-jwt-service:0.11.0
+    restart: unless-stopped
+    user: "1000:1000"
+    mem_limit: 128m
+    logging: *logging
+    env_file:
+      - path: ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/lk-jwt/service.env
+        required: false
+    volumes:
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/lk-jwt:/config:ro
+    healthcheck:
+      start_period: 30s
+      start_interval: 1s
+    labels:
+      busy-chat.config: ${CONFIG_HASH:-}
+    depends_on:
+      synapse: {condition: service_healthy}
+
+  web:
+    image: ghcr.io/element-hq/element-web:v1.12.38
+    restart: unless-stopped
+    mem_limit: 64m
+    logging: *logging
+    volumes:
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/web/config.json:/app/config.json:ro
+    labels:
+      busy-chat.config: ${CONFIG_HASH:-}
+
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-edge}

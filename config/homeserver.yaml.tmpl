@@ -1,0 +1,81 @@
+# Собран deploy/prepare.py из config/homeserver.yaml.tmpl. Здесь не править.
+server_name: "${SERVER_NAME}"
+public_baseurl: "https://${PUBLIC_HOST}/"
+pid_file: /tmp/homeserver.pid
+report_stats: false
+
+listeners:
+  - port: 8008
+    type: http
+    tls: false
+    x_forwarded: true
+    bind_addresses: ["0.0.0.0"]
+    resources:
+      - names: [client, openid]
+        compress: false
+
+database:
+  name: psycopg2
+  args:
+    user: synapse
+    password: "${POSTGRES_PASSWORD}"
+    dbname: synapse
+    host: postgres
+    cp_min: 2
+    cp_max: 8
+caches:
+  global_factor: 0.5
+
+log_config: /config/log.yaml
+signing_key_path: /config/signing.key
+registration_shared_secret: "${REGISTRATION_SHARED_SECRET}"
+macaroon_secret_key: "${MACAROON_SECRET_KEY}"
+form_secret: "${FORM_SECRET}"
+
+# Закрытый сервер: аккаунты заводит владелец, чужие серверы не подключаются.
+enable_registration: false
+federation_domain_whitelist: []
+trusted_key_servers: []
+allow_public_rooms_over_federation: false
+allow_public_rooms_without_auth: false
+allow_guest_access: false
+user_directory:
+  enabled: true
+  search_all_users: true
+
+encryption_enabled_by_default_for_room_type: all
+push:
+  include_content: false
+
+# Файлы хранятся бессрочно. Предел должен совпадать с CLIENT_MAX_BODY_SIZE в infra/service.env.
+media_store_path: /media
+max_upload_size: 1024M
+url_preview_enabled: false
+
+# Звонки
+app_service_config_files:
+  - /config/lk-jwt-registration.yaml
+experimental_features:
+  msc3266_enabled: true
+  msc4143_enabled: true
+  msc4222_enabled: true
+  msc4502_enabled: true
+  msc4512_enabled: true
+max_event_delay_duration: 24h
+matrix_rtc:
+  transports:
+    - type: m.livekit
+      url: "wss://${PUBLIC_HOST}/livekit/sfu"
+      livekit_service_url: "https://${PUBLIC_HOST}/livekit/jwt"
+    - type: livekit
+      url: "wss://${PUBLIC_HOST}/livekit/sfu"
+      livekit_service_url: "https://${PUBLIC_HOST}/livekit/jwt"
+  advertise_msc4195_stable: true
+rc_message: {per_second: 0.5, burst_count: 30}
+rc_delayed_event_mgmt: {per_second: 1, burst_count: 20}
+
+# По умолчанию после пяти входов с одного адреса надо ждать четыре минуты: для семьи за одним роутером мало.
+rc_login:
+  address: {per_second: 0.1, burst_count: 20}
+  account: {per_second: 0.05, burst_count: 10}
+  failed_attempts: {per_second: 0.02, burst_count: 5}

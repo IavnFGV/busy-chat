@@ -1,0 +1,20 @@
+version: 2
+# Обновления образов приходят PR; tests/run.sh проверяет их настоящим звонком. Сливает автор.
+updates:
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      images: {patterns: ["*"]}
+    ignore:
+      # Новая основная версия PostgreSQL не открывает старую базу: переход только через копию.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+  - package-ecosystem: npm
+    directory: /
+    schedule: {interval: monthly}
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      actions: {patterns: ["*"]}
