@@ -1,7 +1,8 @@
-import { HERO, ICON, TAU, logo, petalPaths } from './flower.mjs';
+import { HERO, ICON, TAU, flower, logo, petalPaths, svg } from './flower.mjs';
 
-// Оживляет логотип: при появлении лепестки раскрываются, под мышью, при касании и при фокусе их качает ветерок.
-// Формулы – states.open и states.rest макета. Не вышло что-то – остаётся обычная картинка.
+// Движение цветка в Element. Формулы – из states макета. Не нашлось место или что-то сломалось – нет только украшения.
+
+// ---- Логотип: при появлении раскрывается, под мышью, при касании и при фокусе его качает ветерок ----
 const LOGO = 'img[src$="/brand/logo.svg"]', OPENING = 4 * .14 + .7, FADE = .6, TOUCH = 1500;
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const live = new Map();   // картинка Element → её живой цветок
@@ -35,7 +36,7 @@ function enliven(img) {
       draw();
       if (opened < OPENING || wind > 0 || blowing.size) frame = requestAnimationFrame(tick);
       else rest();
-    } catch { watch.disconnect(); remove(); }
+    } catch { remove(); }
   };
   const rest = () => { cancelAnimationFrame(frame); frame = 0; time = 0; svg.removeAttribute('data-moving'); };
   const run = () => {
@@ -66,17 +67,91 @@ function enliven(img) {
   return { svg, remove };
 }
 
-// Element сам создаёт и убирает экраны, поэтому следим за страницей: логотип появился – оживляем, исчез – убираем за собой.
-function sweep() {
-  for (const [img, flower] of live) {
-    if (still.matches || !img.isConnected || !flower.svg.isConnected) { live.delete(img); flower.remove(); }
-  }
-  for (const img of document.querySelectorAll(LOGO)) {
-    img.alt = 'Незабудка';   // у Element здесь зашито «Element», это слышно в программах чтения с экрана
-    if (!still.matches && !live.has(img)) live.set(img, enliven(img));
+// ---- Маленькие цветки в чате ----
+const spring = (t) => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.cos(t * TAU * 1.25) * (1 - t) ** 2;
+// Формулы – states.type, states.call и states.msg макета: по времени в секундах – поза каждого лепестка.
+const states = {
+  type: (t) => (i) => { const p = ((t / 1.5 - i / 5) % 1 + 1) % 1; return { open: p < .4 ? 1 - .45 * Math.sin(p / .4 * Math.PI) : 1 }; },
+  call: (t) => (i) => { const c = t % 2, k = c < 1.1 ? Math.sin(c / 1.1 * TAU * 3) * (1 - c / 1.1) : 0; return { swing: k * (i === HERO ? .3 : .13) }; },
+  msg: (t) => (i) => i === HERO ? { open: spring(t / 1.1) } : {},
+};
+const LIVE = { blue: 'var(--brand-blue)', pink: 'var(--brand-pink)', eye: 'var(--brand-eye)' };   // цвета темы – в brand.css
+
+function bud(size) {
+  const holder = document.createElement('div');
+  holder.innerHTML = svg(flower(size, LIVE));
+  const node = holder.firstElementChild;
+  node.setAttribute('class', 'brand-bud');
+  node.setAttribute('aria-hidden', 'true');
+  node.setAttribute('width', size);
+  node.setAttribute('height', size);
+  return node;
+}
+// Крутит кадры, пока цветок на странице: Element убрал надпись – остановились и мы. В скрытой вкладке браузер кадров не даёт.
+function play(node, size, state, length = Infinity) {
+  if (still.matches) return;
+  const paths = [...node.querySelectorAll('path')], run = node.run = {}, start = performance.now();
+  const draw = (pose) => {
+    const d = [0, 1, 2, 3, 4].flatMap((i) => petalPaths(size, i, pose(i)));
+    paths.forEach((path, k) => path.setAttribute('d', d[k]));
+  };
+  const tick = (now) => {
+    if (!node.isConnected || node.run !== run) return;
+    const t = Math.max(0, now - start) / 1000, end = t >= length || still.matches;
+    draw(end ? () => ({}) : state(t));
+    if (end) node.removeAttribute('data-moving'); else requestAnimationFrame(tick);
+  };
+  node.setAttribute('data-moving', '');
+  draw(state(0));
+  requestAnimationFrame(tick);
+}
+
+const ITEM = '.mx_RoomListItemView', COUNT = '[data-testid="notification-decoration"]';
+const known = new WeakMap();   // строка списка чатов → сколько в ней было непрочитанных
+// Раскрываем лепесток, только когда число выросло на глазах. Строка появилась уже с числом (прокрутка) – цветок сразу раскрыт.
+function unread(item) {
+  const slot = item.querySelector(COUNT), count = parseInt(slot?.textContent, 10) || 0, before = known.get(item);
+  known.set(item, count);
+  let node = item.querySelector('.brand-bud');
+  if (!count) return node?.remove();
+  if (!node) slot.prepend(node = bud(16));
+  if (count > before) play(node, 16, states.msg, 1.1);
+}
+
+// ---- Где что оживлять ----
+const places = {
+  [LOGO]: enlivenLogo,
+  '.mx_WhoIsTypingTile': (tile) => { const node = bud(20); tile.append(node); play(node, 20, states.type); },
+  '.mx_IncomingCallToast_title': (title) => { const node = bud(32); title.prepend(node); play(node, 32, states.call); },
+  [ITEM]: unread,
+};
+const anywhere = Object.keys(places).join();
+const safely = (work, ...args) => { try { work(...args); } catch (error) { console.warn('brand.js', error); } };   // чат важнее украшений
+
+function enlivenLogo(img) {
+  img.alt = 'Незабудка';   // у Element здесь зашито «Element», это слышно в программах чтения с экрана
+  if (!still.matches && !live.has(img)) live.set(img, enliven(img));
+}
+function scan(root) {
+  for (const node of [...(root.matches(anywhere) ? [root] : []), ...root.querySelectorAll(anywhere)]) {
+    for (const place in places) if (node.matches(place)) safely(places[place], node);
   }
 }
-const watch = new MutationObserver(() => { try { sweep(); } catch (error) { watch.disconnect(); console.warn('brand.js', error); } });
-watch.observe(document.body, { childList: true, subtree: true });
-still.addEventListener('change', sweep);
-sweep();
+function sweep() {
+  for (const [img, logo] of live) {
+    if (still.matches || !img.isConnected || !logo.svg.isConnected) { live.delete(img); logo.remove(); }
+  }
+}
+// Element сам создаёт и убирает экраны, поэтому следим за страницей. Смотрим только то, что изменилось, а не весь документ.
+new MutationObserver((changes) => {
+  safely(sweep);
+  const items = new Set();
+  for (const { target, addedNodes } of changes) {
+    for (const node of addedNodes) if (node.nodeType === 1 && node.isConnected) scan(node);
+    const item = (target.nodeType === 1 ? target : target.parentElement)?.closest(ITEM);
+    if (item) items.add(item);
+  }
+  for (const item of items) safely(unread, item);
+}).observe(document.body, { childList: true, characterData: true, subtree: true });
+still.addEventListener('change', () => { safely(sweep); scan(document.body); });
+scan(document.body);

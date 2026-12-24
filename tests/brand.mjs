@@ -10,7 +10,8 @@ mkdirSync(SHOTS, { recursive: true });
 const tag = Date.now().toString(36), USER = `anna-${tag}`, OTHER = `boris-${tag}`;
 const check = (ok, text) => { if (!ok) throw new Error(text); };
 const api = await request.newContext({ baseURL: 'https://127.0.0.1:8443', ignoreHTTPSErrors: true });
-const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP chat.test 127.0.0.1', '--ignore-certificate-errors'] });
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+  '--host-resolver-rules=MAP chat.test 127.0.0.1', '--ignore-certificate-errors'] });
 const pages = [];
 
 async function files() {
@@ -44,7 +45,7 @@ async function files() {
   console.log(`ok   имя, manifest, логотип, фон, шрифт и ${icons.length} иконок отдаются`);
 }
 
-async function room() {
+async function rooms() {
   const post = async (path, data, token) => {
     const r = await api.post(`/_matrix/client/v3/${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} });
     check(r.ok(), `${path}: ${r.status()} ${await r.text()}`);
@@ -58,10 +59,14 @@ async function room() {
     const r = await api.put(`/_matrix/client/v3/profile/${login.user_id}/displayname`, { data: { displayname: name }, headers: { Authorization: `Bearer ${login.access_token}` } });
     check(r.ok(), `имя: ${r.status()}`);
   }
-  const { room_id } = await post('createRoom', { preset: 'private_chat', name: 'Дом', invite: [`@${USER}:forget-me-not`] }, tokens[OTHER]);
-  await post(`join/${room_id}`, {}, tokens[USER]);
+  const ids = [];
+  for (const name of ['Дача', 'Дом']) {
+    const { room_id } = await post('createRoom', { preset: 'private_chat', name, invite: [`@${USER}:forget-me-not`] }, tokens[OTHER]);
+    await post(`join/${room_id}`, {}, tokens[USER]);
+    ids.unshift(room_id);
+  }
   for (const user of [USER, OTHER]) await post('logout', {}, tokens[user]);
-  return room_id;
+  return ids;
 }
 
 // Контраст видимых надписей с тем, что под ними. Надписи прямо на фоновой картинке так не измерить: их смотрим на снимке.
@@ -155,15 +160,17 @@ async function open(name, theme, options, prepare) {
   pages.push({ name, page, failed });
   page.setDefaultTimeout(30000);
   await prepare?.(page);
-  // Не ошибки: Element сначала спрашивает config.<адрес>.json и ищет сервер по внутреннему имени, которого в интернете нет.
-  const ours = (r) => r.url().startsWith(BASE) && !/\/_matrix\/|\/config\.chat\.test\.json/.test(r.url());
+  // Не ошибки: Element сначала спрашивает config.<адрес>.json, звонок – свой необязательный config.json, и ещё он ищет сервер по внутреннему имени, которого в интернете нет.
+  const ours = (r) => r.url().startsWith(BASE) && !/\/_matrix\/|\/config\.chat\.test\.json|\/element-call\/config\.json/.test(r.url());
   page.on('response', (r) => { if (r.status() >= 400 && ours(r)) failed.push(`${r.status()} ${r.url()}`); });
   page.on('requestfailed', (r) => { if (ours(r) && !/ERR_ABORTED/.test(r.failure()?.errorText)) failed.push(`${r.failure()?.errorText} ${r.url()}`); });
+  page.on('console', (m) => { if (m.text().startsWith('brand.js')) failed.push(m.text()); });
   await page.goto(BASE);   // с корня: телефон Element отсюда уводит на mobile_guide
   await page.locator('input[name=username]').waitFor();
   const text = await page.evaluate(() => document.body.innerText);
   check(text.includes(HONEST), `${name}: нет честной строки внизу`);
   check(!/element/i.test(text.replace(HONEST, '')), `${name}: на экране входа есть слово Element`);
+  check(!/forget-me-not|поставщик/i.test(text), `${name}: на экране входа виден адрес сервера`);
   await look(page, `login-${name}`, theme);
   console.log(`ok   вход, ${name}: вид, имя, шрифт, контраст`);
   return page;
@@ -200,8 +207,94 @@ async function motion(light, phone) {
     open('no-script', 'light', {}, (page) => page.route('**/brand/brand.js', (route) => route.abort('aborted')))]);
   await plain(reduced, 'анимация выключена');
   await plain(broken, 'скрипт не загрузился');
+  // Блок сервера спрятан, а ошибки остались: сервер недоступен, пароль неверный.
+  await reduced.locator('input[name=username]').fill(USER);
+  await reduced.locator('input[name=password]').fill('не тот');
+  await reduced.getByRole('button', { name: 'Войти' }).click();
+  await reduced.locator('.mx_Login_error').waitFor();
+  await broken.route('**/_matrix/client/versions', (route) => route.abort());
+  await broken.reload();
+  await broken.locator('.mx_Login_serverError').waitFor();
+  await broken.screenshot({ path: `${SHOTS}/brand-server-error.png` });
   await reduced.context().close(); await broken.context().close();
   console.log('ok   цветок: мышь, клавиатура, касание; без анимации и без скрипта – прежняя картинка');
+}
+
+// Маленькие цветки в чате от настоящих событий: Борис печатает, пишет и звонит, смотрит Анна.
+// Размах каждого лепестка за время ms: насколько сдвигалось начало его среднего контура (поле 1024).
+const swing = (page, where, ms) => page.locator(`${where} .brand-bud`).evaluate((bud, ms) => new Promise((done) => {
+  const all = [], until = performance.now() + ms;
+  const shot = () => {
+    const d = [...bud.querySelectorAll('path')], n = d.length / 5;
+    all.push([0, 1, 2, 3, 4].map((i) => d[i * n + (n >> 1)].getAttribute('d').match(/[-\d.]+/g).map(Number)));
+    if (performance.now() < until) return requestAnimationFrame(shot);
+    done([0, 1, 2, 3, 4].map((i) => Math.max(...all[0][i].map((_, k) => Math.max(...all.map((f) => f[i][k])) - Math.min(...all.map((f) => f[i][k]))))));
+  };
+  shot();
+}), ms);
+async function buds(anna, boris, dom, dacha) {
+  const box = (page) => page.locator('.mx_RoomView [role=textbox]').last();
+  const say = async (text) => { await box(boris).fill(text); await boris.keyboard.press('Enter'); };
+  const go = async (page, id) => { await page.evaluate((r) => { location.hash = `#/room/${r}`; }, id); await box(page).waitFor(); };
+
+  const tile = '.mx_WhoIsTypingTile';
+  await box(boris).pressSequentially('Сейчас', { delay: 60 });
+  await anna.locator(`${tile} .brand-bud[data-moving]`).waitFor();
+  const typing = await swing(anna, tile, 1600);
+  check(typing.every((s) => s > 20), `печатает: лепестки не прикрываются ${typing}`);
+  const { bad } = await contrast(anna);
+  check(!bad.length, `печатает: слабый контраст ${bad}`);
+  await anna.screenshot({ path: `${SHOTS}/brand-typing.png` });
+  check(await anna.locator(tile).evaluate((e) => { const h = e.offsetHeight, bud = e.querySelector('.brand-bud'); bud.style.display = 'none'; const same = h === e.offsetHeight; bud.style.display = ''; return same; }), 'печатает: строка стала выше');
+  await box(boris).fill('');
+  await anna.locator(tile).waitFor({ state: 'detached' });
+  check(await anna.locator('.mx_RoomView .brand-bud, .mx_ToastContainer .brand-bud').count() === 0, 'печатает: цветок остался после надписи');
+
+  const row = anna.locator('.mx_RoomListItemView', { hasText: 'Дом' }), bud = row.locator('.brand-bud');
+  // Element снимает число, только если человек перед экраном: двигаем мышь над перепиской.
+  const read = async () => {
+    for (let n = 0; n < 100 && await bud.count(); n++) { await anna.mouse.move(700 + n % 2 * 50, 400); await anna.waitForTimeout(150); }
+    check(await bud.count() === 0, 'прочитано, а цветок в списке остался');
+  };
+  await read();
+  await go(anna, dacha);
+  const unread = async (n) => row.getByText(String(n), { exact: true }).waitFor();
+  const height = await row.evaluate((e) => e.offsetHeight);
+  // Записываем в самой странице: раскрытие короткое, снаружи его можно не застать.
+  await anna.evaluate(() => { window.__opened = []; const loop = () => { const b = document.querySelector('.mx_RoomListItemView .brand-bud[data-moving]');
+    if (b) window.__opened.push(b.querySelectorAll('path')[1].getAttribute('d')); requestAnimationFrame(loop); }; loop(); });
+  const opened = () => anna.evaluate(() => new Set(window.__opened.splice(0)).size);
+  for (const n of [1, 2]) {
+    await say(`Сообщение ${n}`);
+    await unread(n);
+    await bud.and(anna.locator(':not([data-moving])')).waitFor();
+    check(await opened() > 5, `новое сообщение ${n}: розовый лепесток не раскрывался`);
+  }
+  check(await row.evaluate((e) => e.offsetHeight) === height, 'новое сообщение: строка стала выше');
+  await anna.screenshot({ path: `${SHOTS}/brand-unread.png` });
+  await anna.emulateMedia({ reducedMotion: 'reduce' });
+  await say('Сообщение 3');
+  await unread(3);
+  check(await bud.count() === 1 && await opened() === 0, 'анимация выключена, а лепесток двигался');
+  await anna.emulateMedia({ reducedMotion: 'no-preference' });
+  await go(anna, dom);
+  await read();
+
+  const toast = '.mx_IncomingCallToast_title';
+  await boris.locator('header').last().getByRole('button', { name: 'Видеовызов' }).click();
+  await boris.frameLocator('iframe').first().getByRole('button', { name: 'Присоединиться' }).click();
+  await anna.locator(`${toast} .brand-bud[data-moving]`).waitFor();
+  const ring = await swing(anna, toast, 2000);
+  check(ring.every((s) => s > 10) && ring[1] > 1.5 * Math.max(ring[0], ring[2]), `звонок: цветок не качается ${ring}`);
+  await anna.screenshot({ path: `${SHOTS}/brand-ring.png` });
+  await anna.locator('.mx_IncomingCallToast').getByRole('button', { name: 'Войти' }).click({ trial: true });   // кнопка доступна
+  await anna.locator('.mx_IncomingCallToast').getByRole('button', { name: 'Отклонить' }).click();
+  await anna.locator(toast).waitFor({ state: 'detached' });
+  check(await anna.locator('.mx_RoomView .brand-bud, .mx_ToastContainer .brand-bud').count() === 0, 'звонок: цветок остался после окошка');
+  await boris.reload();   // выходит из звонка
+  await boris.locator('.mx_RoomView').waitFor();
+  await hideToasts(boris);
+  console.log('ok   цветок в чате: печатает, новое сообщение, звонок; строки не прыгают, кнопки нажимаются');
 }
 
 // Домашняя страница Element показывает логотип тем, у кого есть аватар. Потом выход: вход рисуется заново.
@@ -219,19 +312,22 @@ async function home(page) {
   console.log('ok   цветок: домашняя страница и снова вход после выхода');
 }
 
+// Подсказки закрывают список чатов. Окошко звонка не прячем.
+const hideToasts = (page) => page.addStyleTag({ content: '.mx_ToastContainer:not(:has(.mx_IncomingCallToast)){display:none!important}' });
+
 async function enter(page, user, id) {
   await page.locator('input[name=username]').fill(user);
   await page.locator('input[name=password]').fill(`test-pass-${user}`);
   await page.getByRole('button', { name: 'Войти' }).click();
   await page.locator('.mx_MatrixChat').waitFor();
-  await page.addStyleTag({ content: '.mx_ToastContainer{display:none!important}' });   // подсказки закрывают список чатов
+  await hideToasts(page);
   await page.evaluate((r) => { location.hash = `#/room/${r}`; }, id);
   await page.locator('.mx_RoomView [role=textbox]').last().waitFor();
 }
 
 try {
   await files();
-  const id = await room();
+  const [id, other] = await rooms();
   const { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
   const [anna, boris, phone] = await Promise.all([open('light', 'light'), open('dark', 'dark'),
     open('phone', 'light', { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch })]);
@@ -251,9 +347,10 @@ try {
     await page.evaluate((n) => localStorage.setItem('mx_local_settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('mx_local_settings') ?? '{}'), theme: `custom-${n}` })), name);
     await page.reload();
     await page.locator('.mx_EventTile').getByText('Рецепт пирога').last().waitFor();
-    await page.addStyleTag({ content: '.mx_ToastContainer{display:none!important}' });
+    await hideToasts(page);
     await look(page, `chat-custom-${theme}`, theme);
   }));
+  await buds(anna, boris, id, other);
   await anna.setViewportSize({ width: 412, height: 800 });
   await look(anna, 'chat-narrow', 'light');
   await boris.evaluate(async () => {   // аватар, чтобы увидеть логотип на домашней странице
