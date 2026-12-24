@@ -9,7 +9,7 @@ x-logging: &logging
 services:
   # Единственная точка входа для nginx из infra-vps: раздаёт запросы по путям.
   router:
-    image: nginx:1.29-alpine
+    image: nginx:1.31-alpine
     restart: unless-stopped
     mem_limit: 64m
     logging: *logging
