@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_onboarding_sign_in_to">Войти</string>
+    <string name="screen_room_timeline_legacy_call">Звонок не поддерживается. Собеседнику нужно обновить приложение.</string>
+    <string name="screen_notification_settings_sound_element_default">Обычный</string>
+    <string name="screen_notification_settings_sound_element_fade">Мягкий</string>
+    <string name="screen_incoming_call_subtitle_android">Входящий звонок</string>
+    <string name="call_invalid_audio_device_bluetooth_devices_disabled">В этой версии Android звонок не работает через Bluetooth. Выберите другое устройство.</string>
+</resources>

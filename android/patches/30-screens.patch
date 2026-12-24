@@ -1,0 +1,32 @@
+diff --git a/features/preferences/impl/build.gradle.kts b/features/preferences/impl/build.gradle.kts
+index 46bacf62..0fd174ca 100644
+--- a/features/preferences/impl/build.gradle.kts
++++ b/features/preferences/impl/build.gradle.kts
+@@ -73,2 +73,3 @@ dependencies {
+     implementation(projects.libraries.fullscreenintent.api)
++    implementation(projects.features.forgetmenot)
+     implementation(projects.features.rageshake.api)
+diff --git a/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/about/AboutView.kt b/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/about/AboutView.kt
+index 79a17b3e..fc742f7d 100644
+--- a/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/about/AboutView.kt
++++ b/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/about/AboutView.kt
+@@ -34,2 +34,3 @@ fun AboutView(
+     ) {
++        io.github.iavnfgv.forgetmenot.ForgetMeNotAbout()
+         state.elementLegals.forEach { elementLegal ->
+diff --git a/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/about/ElementLegal.kt b/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/about/ElementLegal.kt
+index 0f3c25af..8442c681 100644
+--- a/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/about/ElementLegal.kt
++++ b/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/about/ElementLegal.kt
+@@ -32,3 +32,2 @@ fun getAllLegals(): ImmutableList<ElementLegal> {
+         ElementLegal.Copyright,
+-        ElementLegal.AcceptableUsePolicy,
+         ElementLegal.PrivacyPolicy,
+diff --git a/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/root/PreferencesRootView.kt b/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/root/PreferencesRootView.kt
+index bbae309f..8617f48f 100644
+--- a/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/root/PreferencesRootView.kt
++++ b/features/preferences/impl/src/main/kotlin/io/element/android/features/preferences/impl/root/PreferencesRootView.kt
+@@ -284,2 +284,3 @@ private fun ColumnScope.GeneralSection(
+     }
++    io.github.iavnfgv.forgetmenot.ForgetMeNotSettingsItems()
+     ListItem(

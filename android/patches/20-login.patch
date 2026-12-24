@@ -1,0 +1,50 @@
+diff --git a/features/enterprise/impl-foss/build.gradle.kts b/features/enterprise/impl-foss/build.gradle.kts
+index e3ee0690..f37379b5 100644
+--- a/features/enterprise/impl-foss/build.gradle.kts
++++ b/features/enterprise/impl-foss/build.gradle.kts
+@@ -22,2 +22,3 @@ setupDependencyInjection(generateNodeFactories = false)
+ dependencies {
++    implementation(projects.features.forgetmenot)
+     implementation(projects.libraries.compound)
+diff --git a/features/enterprise/impl-foss/src/main/kotlin/io/element/android/features/enterprise/impl/DefaultEnterpriseService.kt b/features/enterprise/impl-foss/src/main/kotlin/io/element/android/features/enterprise/impl/DefaultEnterpriseService.kt
+index 898e1115..34246c7e 100644
+--- a/features/enterprise/impl-foss/src/main/kotlin/io/element/android/features/enterprise/impl/DefaultEnterpriseService.kt
++++ b/features/enterprise/impl-foss/src/main/kotlin/io/element/android/features/enterprise/impl/DefaultEnterpriseService.kt
+@@ -23,2 +23,3 @@ import io.element.android.libraries.matrix.api.core.SessionId
+ import io.element.android.libraries.matrix.api.network.HttpClient
++import io.github.iavnfgv.forgetmenot.ForgetMeNot
+ import kotlinx.coroutines.flow.Flow
+@@ -38,5 +39,6 @@ class DefaultEnterpriseService(
+     override suspend fun tweakMasUrl(url: String, httpClient: HttpClient) = url
+-    override fun accountProviderAllowList(): List<AccountProvider> = emptyList()
+-    override fun canConnectToAnyAccountProvider(): Boolean = true
+-    override suspend fun isAllowedToConnectToAccountProvider(accountProvider: AccountProvider) = true
++    override fun accountProviderAllowList(): List<AccountProvider> = listOfNotNull(ForgetMeNot.homeserver?.let { AccountProvider.Generic(it) })
++    override fun canConnectToAnyAccountProvider(): Boolean = ForgetMeNot.homeserver == null
++    override suspend fun isAllowedToConnectToAccountProvider(accountProvider: AccountProvider) =
++        canConnectToAnyAccountProvider() || accountProviderAllowList().any { it.matches(accountProvider) }
+     override suspend fun isElementProEnforced(serverName: String): Boolean = withContext(dispatchers.io) {
+@@ -70,3 +72,3 @@ class DefaultEnterpriseService(
+     override fun bugReportUrlFlow(sessionId: SessionId?): Flow<BugReportUrl> {
+-        return flowOf(BugReportUrl.UseDefault)
++        return flowOf(BugReportUrl.Disabled)
+     }
+diff --git a/features/login/impl/src/main/kotlin/io/element/android/features/login/impl/screens/onboarding/OnBoardingPresenter.kt b/features/login/impl/src/main/kotlin/io/element/android/features/login/impl/screens/onboarding/OnBoardingPresenter.kt
+index 84db4283..2a235d84 100644
+--- a/features/login/impl/src/main/kotlin/io/element/android/features/login/impl/screens/onboarding/OnBoardingPresenter.kt
++++ b/features/login/impl/src/main/kotlin/io/element/android/features/login/impl/screens/onboarding/OnBoardingPresenter.kt
+@@ -98,3 +98,4 @@ class OnBoardingPresenter(
+         val canLoginWithQrCode by produceState(initialValue = false, linkAccountProvider) {
+-            value = linkAccountProvider == null
++            // Forget-me-not: our server has no QR code sign in
++            value = linkAccountProvider == null && forcedAccountProvider == null
+         }
+diff --git a/libraries/matrix/impl/src/main/kotlin/io/element/android/libraries/matrix/impl/auth/RustMatrixAuthenticationService.kt b/libraries/matrix/impl/src/main/kotlin/io/element/android/libraries/matrix/impl/auth/RustMatrixAuthenticationService.kt
+index c077aa20..3b08dabc 100644
+--- a/libraries/matrix/impl/src/main/kotlin/io/element/android/libraries/matrix/impl/auth/RustMatrixAuthenticationService.kt
++++ b/libraries/matrix/impl/src/main/kotlin/io/element/android/libraries/matrix/impl/auth/RustMatrixAuthenticationService.kt
+@@ -187,3 +187,3 @@ class RustMatrixAuthenticationService(
+                     password = password,
+-                    initialDeviceName = "Element X Android",
++                    initialDeviceName = "Незабудка Android",
+                     deviceId = null,
