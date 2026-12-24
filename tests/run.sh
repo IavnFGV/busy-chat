@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Поднимает чат целиком в отдельном проекте compose и проверяет его. Рабочий стек не трогает.
-#   tests/run.sh           всё: вход, файлы, звонок двух браузеров, копия, восстановление
+#   tests/run.sh           всё: вход, файлы, бренд, звонок двух браузеров, копия, восстановление
 #   KEEP=1 tests/run.sh    не убирать стенд
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -9,7 +9,7 @@ export COMPOSE_FILE=docker-compose.yml:docker-compose.test.yml
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/busy-chat-test.XXXXXX")"
 export BUSY_CHAT_DATA_DIR="${WORK}/data" SERVER_PUBLIC_IP=127.0.0.1 BUSY_CHAT_PUBLIC_HOST=chat.test:8443
 export RESTORE_NO_SUDO=1
-wipe() { docker run --rm -v "${WORK}:/w" nginx:1.29-alpine sh -c 'rm -rf /w/data*' >/dev/null 2>&1 || true; }
+wipe() { docker run --rm -v "${WORK}:/w" nginx:1.31-alpine sh -c 'rm -rf /w/data*' >/dev/null 2>&1 || true; }
 cleanup() {
   code=$?
   if [[ $code -ne 0 ]]; then docker compose logs --tail 40 synapse lk-jwt-service livekit router || true; fi
@@ -38,6 +38,7 @@ scripts/add-user.sh maria test-pass-maria >/dev/null
 
 step "Сервер, файлы, пропуск в звонок"
 python3 tests/api.py before "${WORK}/state.json"
+step "Бренд"; node tests/brand.mjs
 if [[ -z "${SKIP_CALL:-}" ]]; then step "Звонок двух браузеров"; node tests/call.mjs; fi
 
 step "Копия"

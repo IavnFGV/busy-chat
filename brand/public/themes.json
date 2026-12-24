@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Незабудка",
+    "is_dark": false,
+    "fonts": {
+      "general": "Onest, \"Twemoji\", \"Apple Color Emoji\", \"Segoe UI Emoji\", Arial, Helvetica, sans-serif, \"Noto Color Emoji\""
+    },
+    "colors": {
+      "accent-color": "#2A66C2",
+      "primary-color": "#2A66C2",
+      "warning-color": "#C62828",
+      "alert": "#C62828",
+      "sidebar-color": "#F3F1EE",
+      "roomlist-background-color": "#FBFAF8",
+      "roomlist-text-color": "#171513",
+      "roomlist-text-secondary-color": "#635D57",
+      "roomlist-highlights-color": "#E8E4DF",
+      "roomlist-separator-color": "#E8E4DF",
+      "timeline-background-color": "#FBFAF8",
+      "timeline-text-color": "#171513",
+      "timeline-text-secondary-color": "#635D57",
+      "timeline-highlights-color": "#F3F1EE",
+      "secondary-content": "#635D57",
+      "tertiary-content": "#635D57",
+      "quaternary-content": "#8C847C",
+      "quinary-content": "#D8D2CC",
+      "system": "#F3F1EE",
+      "panels": "#F3F1EE",
+      "menu-selected-color": "#E8E4DF",
+      "focus-bg-color": "#E8E4DF",
+      "reaction-row-button-selected-bg-color": "#E3EDFB",
+      "eventbubble-self-bg": "#E3EDFB",
+      "eventbubble-others-bg": "#F3F1EE",
+      "eventbubble-bg-hover": "#F8F6F4"
+    }
+  },
+  {
+    "name": "Незабудка тёмная",
+    "is_dark": true,
+    "fonts": {
+      "general": "Onest, \"Twemoji\", \"Apple Color Emoji\", \"Segoe UI Emoji\", Arial, Helvetica, sans-serif, \"Noto Color Emoji\""
+    },
+    "colors": {
+      "accent-color": "#8FBFFF",
+      "primary-color": "#8FBFFF",
+      "warning-color": "#FF8A80",
+      "alert": "#FF8A80",
+      "sidebar-color": "#2A2827",
+      "roomlist-background-color": "#1D1C1B",
+      "roomlist-text-color": "#F6F3EF",
+      "roomlist-text-secondary-color": "#B3ABA3",
+      "roomlist-highlights-color": "#353230",
+      "roomlist-separator-color": "#353230",
+      "timeline-background-color": "#1D1C1B",
+      "timeline-text-color": "#F6F3EF",
+      "timeline-text-secondary-color": "#B3ABA3",
+      "timeline-highlights-color": "#2A2827",
+      "secondary-content": "#B3ABA3",
+      "tertiary-content": "#B3ABA3",
+      "quaternary-content": "#857D76",
+      "quinary-content": "#423E3B",
+      "system": "#2A2827",
+      "panels": "#2A2827",
+      "menu-selected-color": "#353230",
+      "focus-bg-color": "#353230",
+      "reaction-row-button-selected-bg-color": "#243247",
+      "eventbubble-self-bg": "#243247",
+      "eventbubble-others-bg": "#2A2827",
+      "eventbubble-bg-hover": "#211F1E"
+    }
+  }
+]

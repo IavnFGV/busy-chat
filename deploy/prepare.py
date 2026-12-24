@@ -97,7 +97,9 @@ def main():
     (data / "media").mkdir(exist_ok=True)
     (data / "backups").mkdir(exist_ok=True)
     values = {n.upper(): sec[n].strip() for n in SECRETS}
-    values.update(SERVER_NAME=SERVER_NAME, PUBLIC_HOST=host, PUBLIC_IP=ip)
+    brand = ROOT / "brand/public"   # готовые файлы бренда, их создаёт brand/gen.mjs
+    values.update(SERVER_NAME=SERVER_NAME, PUBLIC_HOST=host, PUBLIC_IP=ip,
+                  CUSTOM_THEMES=(brand / "themes.json").read_text().strip())
 
     cfg = data / "config"
     out = {
@@ -128,7 +130,8 @@ def main():
     digest = hashlib.sha256()
     for target in sorted(files):
         digest.update(target.encode() + b"\0" + files[target].encode() + b"\0")
-    digest.update((ROOT / "config/router/default.conf").read_bytes())
+    for path in [ROOT / "config/router/default.conf", *sorted(p for p in brand.rglob("*") if p.is_file())]:
+        digest.update(str(path.relative_to(ROOT)).encode() + b"\0" + path.read_bytes() + b"\0")
     env = ROOT / ".env"
     kept = [l for l in (env.read_text().splitlines() if env.exists() else [])
             if not l.startswith(("CONFIG_HASH=", "BUSY_CHAT_DATA_DIR=", "STACK_UID=", "STACK_GID="))]

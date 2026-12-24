@@ -6,6 +6,12 @@ A family chat on your own server: messages, photos, videos and calls. Messages, 
 encrypted, so the server owner cannot read them. The owner can see who wrote to whom and when, names, avatars and
 chat names.
 
+In the browser the chat is called **Незабудка**, Busy Forget-me-not: "busy, but don't forget me".
+
+| Sign-in | Chat |
+| --- | --- |
+| ![Sign-in screen with a blue background and a forget-me-not flower](docs/images/login.png) | ![Anna and Boris chatting about bread and milk](docs/images/chat.png) |
+
 There is no home-made messenger here: these are existing open [Matrix](https://matrix.org) programs put together and
 plugged into [infra-vps](https://github.com/IavnFGV/infra-vps).
 
@@ -13,7 +19,7 @@ plugged into [infra-vps](https://github.com/IavnFGV/infra-vps).
 | --- | --- |
 | Synapse, PostgreSQL | Server and database |
 | LiveKit, lk-jwt-service | Calls: video forwarding and room access |
-| Element Web | Chat in the browser |
+| Element Web | Chat in the browser, in [our own design](docs/branding.md) (in Russian) |
 | router (nginx) | One entrance for all parts |
 
 ## Connect
@@ -43,11 +49,12 @@ Backups and moving to another server: [docs/operations.md](docs/operations.md) (
 npm ci && npx playwright install --with-deps chromium-headless-shell
 tests/run.sh
 ```
-Starts a separate chat, signs in, sends a file, makes a call between two browsers, backs up and restores.
+Starts a separate chat, checks the design, signs in, sends a file, makes a call between two browsers, backs up and restores.
 
 ## What the server talks to
 - Notifications: through Element's service, then Google or Apple. They carry no message text.
 - It does not connect to other Matrix servers and sends no statistics.
 
 ## Licence
-[AGPL-3.0](LICENSE). The programs inside have their own licences.
+[AGPL-3.0](LICENSE). The programs inside have their own licences, the Onest font is under the [OFL](brand/public/fonts/OFL.txt).
+Based on the open source code of Element. Not affiliated with Element.

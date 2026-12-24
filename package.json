@@ -2,9 +2,10 @@
   "name": "busy-chat-tests",
   "private": true,
   "type": "module",
-  "description": "Только для tests/call.mjs",
+  "description": "Проверки (tests/*.mjs) и рисунки бренда (brand/gen.mjs)",
   "devDependencies": {
-    "playwright": "^1.66.1"
+    "playwright": "^1.66.1",
+    "sharp": "^0.35.6"
   },
   "scripts": {
     "test": "tests/run.sh"
