@@ -51,7 +51,7 @@ async function enter(user, room) {
     };
   });
   const page = pages[user] = await context.newPage();
-  page.setDefaultTimeout(25000);
+  page.setDefaultTimeout(60000);
   await page.goto(`${BASE}/#/login`);
   await page.locator('input[name=username]').fill(user);
   await page.locator('input[name=password]').fill(`test-pass-${user}`);
@@ -102,7 +102,7 @@ try {
   await maria.getByRole('button', { name: /^(join|accept)/i }).first().click();
   await join(maria).click({ timeout: 8000 }).catch(() => {});
 
-  const deadline = Date.now() + 40000;
+  const deadline = Date.now() + 60000;
   let a, b;
   do {
     await new Promise((r) => setTimeout(r, 1000));

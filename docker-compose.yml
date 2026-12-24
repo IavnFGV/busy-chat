@@ -56,7 +56,7 @@ services:
   synapse:
     image: ghcr.io/element-hq/synapse:v1.167.1
     restart: unless-stopped
-    user: "1000:1000"
+    user: "${STACK_UID:-1000}:${STACK_GID:-1000}"
     mem_limit: 768m
     logging: *logging
     environment:
@@ -80,7 +80,7 @@ services:
   livekit:
     image: livekit/livekit-server:v1.14.1
     restart: unless-stopped
-    user: "1000:1000"
+    user: "${STACK_UID:-1000}:${STACK_GID:-1000}"
     mem_limit: 512m
     logging: *logging
     command: ["--config", "/config/livekit.yaml"]
@@ -96,7 +96,7 @@ services:
   lk-jwt-service:
     image: ghcr.io/element-hq/lk-jwt-service:0.11.0
     restart: unless-stopped
-    user: "1000:1000"
+    user: "${STACK_UID:-1000}:${STACK_GID:-1000}"
     mem_limit: 128m
     logging: *logging
     env_file:

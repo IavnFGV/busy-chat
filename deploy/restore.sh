@@ -15,6 +15,8 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 export BUSY_CHAT_DATA_DIR="${DATA_DIR}"
+# Под sudo владельцем остаётся тот, кто его вызвал.
+OWNER="${SUDO_UID:-$(id -u)}:${SUDO_GID:-$(id -g)}"
 SUDO=(); [[ "${EUID}" -eq 0 ]] || SUDO=(sudo)
 [[ -n "${RESTORE_NO_SUDO:-}" ]] && SUDO=()
 
@@ -38,14 +40,14 @@ if [[ -e "${DATA_DIR}/postgres" || -e "${DATA_DIR}/secrets" ]]; then
   "${SUDO[@]}" mv "${DATA_DIR}" "${old}"
   echo "Прежние данные: ${old}"
 fi
-"${SUDO[@]}" install -d -o 1000 -g 1000 -m 0711 "${DATA_DIR}"
+"${SUDO[@]}" install -d -o "${OWNER%:*}" -g "${OWNER#*:}" -m 0711 "${DATA_DIR}"
 "${SUDO[@]}" rsync -a "${FROM}/secrets/" "${DATA_DIR}/secrets/"
 "${SUDO[@]}" install -d "${DATA_DIR}/media"
 if [[ -d "${FROM}/media" ]]; then
   # Жёсткие ссылки: копия и рабочие файлы не занимают место дважды.
   "${SUDO[@]}" rsync -a --link-dest="$(realpath "${FROM}/media")" "${FROM}/media/" "${DATA_DIR}/media/"
 fi
-"${SUDO[@]}" chown -R 1000:1000 "${DATA_DIR}"
+"${SUDO[@]}" chown -R "${OWNER}" "${DATA_DIR}"
 "${SUDO[@]}" chmod 700 "${DATA_DIR}/secrets"
 
 python3 deploy/prepare.py
