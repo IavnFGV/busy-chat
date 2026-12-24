@@ -108,16 +108,44 @@
 .cpd-theme-dark [class*="_tooltip_"] .cpd-theme-dark {
   color: #4D4945;
 }
-/* На телефоне Element прячет колонку с логотипом. */
+/* Живой цветок встаёт на место картинки, размеры те же. */
+.brand-flower {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 106px;
+}
+.mx_HomePage_default .brand-flower {
+  width: 48px;
+  margin: 0 auto;
+}
+/* Плитки домашней страницы у Element всегда с белым текстом, а главный цвет тёмной темы светлый. */
+.mx_HomePage_default_buttons .mx_AccessibleButton,
+.mx_HomePage_default_buttons .mx_AccessibleButton svg {
+  color: var(--cpd-color-text-on-solid-primary);
+}
+/* На телефоне Element прячет колонку с логотипом: ставим её над полями, без выбора языка. */
 @media only screen and (max-width: 480px) {
-  .mx_AuthBody::before {
-    content: "";
-    flex: none;
+  .mx_AuthPage_modal {
+    border-radius: 4px;
+  }
+  .mx_AuthPage_modalContent {
+    flex-direction: column;
+    background-color: var(--cpd-color-bg-canvas-default);
+  }
+  .mx_AuthHeader {
+    display: block;
+    width: auto;
+    padding: 24px 10px 0;
+  }
+  .mx_AuthHeader .mx_AuthBody_language {
+    display: none;
+  }
+  .mx_AuthHeaderLogo {
     display: block;
     width: 88px;
-    height: 88px;
-    margin: 14px auto 8px;
-    background: url("/brand/logo.svg") center / contain no-repeat;
+    margin: 0 auto;
+    padding: 0;
   }
   .mx_AuthFooter a {
     display: block;

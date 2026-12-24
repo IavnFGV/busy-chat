@@ -1,8 +1,9 @@
-// Бренд «Незабудка» поверх Element Web: файлы, имя, шрифт, контраст, светлая и тёмная тема, телефон.
+// Бренд «Незабудка» поверх Element Web: файлы, имя, шрифт, контраст, светлая и тёмная тема, телефон, движение цветка.
 // Снимки – в tests/results/brand-*.png. Люди на них выдуманные.
 import { execFileSync } from 'node:child_process';
 import { chromium, devices, request } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import sharp from 'sharp';
 
 const BASE = 'https://chat.test:8443', SHOTS = 'tests/results', HONEST = 'Основано на открытом коде Element. С компанией Element не связано';
 mkdirSync(SHOTS, { recursive: true });
@@ -34,6 +35,7 @@ async function files() {
     check(png.equals(await (await get(`/brand/icons/${size}.png`, 'image/png')).body()), `${path}: иконка не наша`);
   }
   await get('/brand/logo.svg', 'image/svg+xml');
+  await get('/brand/brand.js', 'text/javascript');
   await get('/brand/background.jpg', 'image/jpeg');
   await get('/brand/fonts/Onest.ttf', 'font/ttf');
   await get('/themes/element/img/logos/element-app-logo.png', 'image/png');
@@ -93,10 +95,49 @@ const contrast = (page) => page.evaluate(() => {
   return { bad, seen };
 });
 
+// ---- Движение цветка ----
+const rays = (page) => page.evaluate(() => [...document.querySelectorAll('.brand-flower path')].map((e) => e.getAttribute('d')).join());
+const calm = (page) => page.waitForFunction(() => !document.querySelector('.brand-flower[data-moving]'));
+// Записывает рисунок на каждом кадре, пока цветок не остановится. Возвращает число разных кадров и самый большой рывок (поле 1024).
+const record = (page) => page.evaluate(() => { window.__film = new Promise((done) => {
+  const all = [], flower = document.querySelector('.brand-flower');
+  let moved = false;
+  const shot = () => {
+    all.push([...flower.querySelectorAll('path')].map((e) => e.getAttribute('d')));
+    const moving = 'moving' in flower.dataset;
+    moved ||= moving;
+    if (!moved || moving) return requestAnimationFrame(shot);
+    const start = (d) => d.slice(1).split('L', 1)[0].split(' ').map(Number);
+    const jumps = all.slice(1).flatMap((f, n) => f.map((d, k) => { const [a, b] = [start(d), start(all[n][k])]; return Math.hypot(a[0] - b[0], a[1] - b[1]); }));
+    done({ frames: new Set(all.map(String)).size, jump: Math.max(...jumps) });
+  };
+  shot();
+}); });
+const film = (page) => page.evaluate(() => window.__film);
+
+// go – что заставляет цветок качаться, stop – что его отпускает.
+async function sways(page, name, go, stop) {
+  await page.locator('.brand-flower').first().waitFor();
+  await calm(page);
+  const before = await rays(page);
+  await record(page);
+  await go();
+  await page.waitForTimeout(700);
+  const during = await rays(page);
+  await stop?.();
+  await calm(page);
+  const { frames, jump } = await film(page);
+  check(during !== before && frames > 5, `${name}: цветок не качается, разных кадров ${frames}`);
+  check(jump < 12, `${name}: рывок ${jump.toFixed(1)}`);
+  check(await rays(page) === before, `${name}: цветок не вернулся в исходный вид`);
+}
+const hover = (page, name) => sways(page, name, () => page.locator('.brand-flower').hover(), () => page.mouse.move(0, 0));
+
 async function look(page, name, theme) {
   await page.waitForFunction((t) => document.body.classList.contains(`cpd-theme-${t}`), theme);
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);   // иначе на снимке подсвечена случайная строка
+  await calm(page);
   const state = await page.evaluate(() => ({ loaded: [...document.fonts].some((f) => f.family.includes('Onest') && f.status === 'loaded'),
     family: getComputedStyle(document.body).fontFamily, title: document.title,
     bg: getComputedStyle(document.body).getPropertyValue('--cpd-color-bg-canvas-default').trim() }));
@@ -108,11 +149,12 @@ async function look(page, name, theme) {
   check(seen > 3 && !bad.length, `${name}: слабый контраст:\n  ${bad.join('\n  ')}`);
 }
 
-async function open(name, theme, options) {
+async function open(name, theme, options, prepare) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'ru-RU', colorScheme: theme, viewport: { width: 1280, height: 800 }, ...options });
   const page = await context.newPage(), failed = [];
   pages.push({ name, page, failed });
   page.setDefaultTimeout(30000);
+  await prepare?.(page);
   // Не ошибки: Element сначала спрашивает config.<адрес>.json и ищет сервер по внутреннему имени, которого в интернете нет.
   const ours = (r) => r.url().startsWith(BASE) && !/\/_matrix\/|\/config\.chat\.test\.json/.test(r.url());
   page.on('response', (r) => { if (r.status() >= 400 && ours(r)) failed.push(`${r.status()} ${r.url()}`); });
@@ -125,6 +167,56 @@ async function open(name, theme, options) {
   await look(page, `login-${name}`, theme);
   console.log(`ok   вход, ${name}: вид, имя, шрифт, контраст`);
   return page;
+}
+
+// Цветок на экране входа: мышь, клавиатура, касание, выключенная анимация, не загрузившийся скрипт.
+async function motion(light, phone) {
+  const file = [...(await (await api.get('/brand/logo.svg')).text()).matchAll(/<path[^>]* d="([^"]+)"/g)].map((m) => m[1]).join();
+  check(await rays(light) === file, 'цветок в покое не такой, как logo.svg');
+  await hover(light, 'мышь');
+  // На входе логотип не ссылка. Проверяем на своей: такой он был бы на странице приветствия.
+  await light.evaluate(() => document.body.insertAdjacentHTML('afterbegin', '<a id="probe" href="#/login" style="position:fixed;width:99px"><img src="/brand/logo.svg"></a>'));
+  await sways(light, 'клавиатура', () => light.evaluate(() => document.getElementById('probe').focus({ focusVisible: true })), () => light.evaluate(() => document.activeElement.blur()));
+  await light.evaluate(() => document.getElementById('probe').remove());
+  await light.waitForFunction(() => document.querySelectorAll('.brand-flower').length === 1);
+  await sways(phone, 'касание', () => phone.locator('.brand-flower').tap());
+
+  // Без движения и без скрипта на экране обычная картинка, и выглядит она как живой цветок в покое.
+  const shot = (page) => page.screenshot({ clip: { x: 330, y: 130, width: 120, height: 130 } });
+  const alive = await shot(light);
+  const plain = async (page, name) => {
+    const img = page.locator('.mx_AuthHeaderLogo img');
+    await img.waitFor();
+    check(await page.locator('.brand-flower').count() === 0, `${name}: цветок живой, а не должен`);
+    await img.hover();
+    const first = await shot(page);
+    await page.waitForTimeout(400);
+    check(first.equals(await shot(page)), `${name}: картинка меняется`);
+    const [a, b] = await Promise.all([alive, first].map((s) => sharp(s).removeAlpha().raw().toBuffer()));
+    const far = a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 40), 0) / a.length;
+    check(a.length === b.length && far < .005, `${name}: картинка и живой цветок различаются, ${(far * 100).toFixed(1)} % точек`);
+  };
+  const [reduced, broken] = await Promise.all([open('reduced', 'light', { reducedMotion: 'reduce' }),
+    open('no-script', 'light', {}, (page) => page.route('**/brand/brand.js', (route) => route.abort('aborted')))]);
+  await plain(reduced, 'анимация выключена');
+  await plain(broken, 'скрипт не загрузился');
+  await reduced.context().close(); await broken.context().close();
+  console.log('ok   цветок: мышь, клавиатура, касание; без анимации и без скрипта – прежняя картинка');
+}
+
+// Домашняя страница Element показывает логотип тем, у кого есть аватар. Потом выход: вход рисуется заново.
+async function home(page) {
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await hover(page, 'домашняя страница');
+  await look(page, 'home', 'dark');
+  await page.locator('.mx_UserMenu').first().click();
+  await page.getByRole('menuitem', { name: 'Все настройки' }).click();
+  await page.getByRole('button', { name: 'Удалить это устройство' }).click();
+  await page.getByRole('button', { name: 'Всё равно удалить устройство' }).click();
+  await page.locator('.mx_AuthHeaderLogo .brand-flower[data-moving]').waitFor();   // снова раскрывается
+  await hover(page, 'после выхода');
+  check(await page.locator('.brand-flower').count() === 1, 'после выхода остался лишний цветок');
+  console.log('ok   цветок: домашняя страница и снова вход после выхода');
 }
 
 async function enter(page, user, id) {
@@ -141,8 +233,9 @@ try {
   await files();
   const id = await room();
   const { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
-  const [anna, boris] = await Promise.all([open('light', 'light'), open('dark', 'dark'),
+  const [anna, boris, phone] = await Promise.all([open('light', 'light'), open('dark', 'dark'),
     open('phone', 'light', { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch })]);
+  await motion(anna, phone);
   await Promise.all([enter(anna, USER, id), enter(boris, OTHER, id)]);
   // Пишут из браузера, а не через API: сообщения настоящие, зашифрованные.
   for (const [from, to, text] of [[boris, anna, 'Купи, пожалуйста, хлеб'], [anna, boris, 'Уже в магазине. Что ещё?'],
@@ -163,6 +256,11 @@ try {
   }));
   await anna.setViewportSize({ width: 412, height: 800 });
   await look(anna, 'chat-narrow', 'light');
+  await boris.evaluate(async () => {   // аватар, чтобы увидеть логотип на домашней странице
+    const client = window.mxMatrixClientPeg.get(), blob = await (await fetch('/brand/icons/180.png')).blob();
+    await client.setAvatarUrl((await client.uploadContent(blob, { type: 'image/png' })).content_uri);
+  });
+  await home(boris);
   for (const { name, failed } of pages) check(!failed.length, `${name}: не загрузилось:\n  ${failed.join('\n  ')}`);
   console.log('ok   чат светлый, тёмный и узкий: вид, шрифт, контраст; всё загрузилось');
 } catch (error) {
