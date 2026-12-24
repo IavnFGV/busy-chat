@@ -11,6 +11,11 @@ python3 deploy/prepare.py
 docker network inspect edge >/dev/null 2>&1 || docker network create edge
 docker compose pull --quiet
 docker compose up -d --remove-orphans --wait --wait-timeout 240
+if [[ "$(docker compose config --services)" == *invite-bot* ]]; then
+  scripts/invite.sh setup-bot   # роль в базе; бот её дождётся
+else
+  docker compose --profile invite-bot stop invite-bot   # токен убрали: прежний контейнер сам не остановится
+fi
 # Стек уже отвечает в сети edge: nginx не примет настройку, пока имя не разрешается.
 sudo "${REGISTER}" --card "${PWD}/infra/service.env" --service-dir "${PWD}"
 docker compose ps

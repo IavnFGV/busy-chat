@@ -44,8 +44,10 @@ def before(state):
     check("веб-версия открывается, вложенный звонок разрешён", head["X-Frame-Options"] == "SAMEORIGIN", head)
     for path in ("/_synapse/admin/v1/server_version", "/_matrix/federation/v1/version", "/_matrix/key/v2/server"):
         check(f"снаружи закрыто {path}", call("GET", path, raw=True)[0] == 404)
-    code, out, _ = call("POST", "/_matrix/client/v3/register", {"username": "x", "password": "x"})
-    check("чужой не зарегистрируется", code == 403, out)
+    for auth in (None, {"type": "m.login.dummy"}):   # остальное про коды – в tests/invite.mjs
+        code, out, _ = call("POST", "/_matrix/client/v3/register", {"username": "x", "password": "x", "auth": auth})
+        check("чужой без кода не зарегистрируется", code == 401 and "access_token" not in out and out["flows"]
+              and all("m.login.registration_token" in f["stages"] for f in out["flows"]), out)
 
     a, b = login("pavel"), login("maria")
     ta, tb = a["access_token"], b["access_token"]
