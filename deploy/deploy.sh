@@ -5,8 +5,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 DATA_DIR="${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}"
 REGISTER="${REGISTER_HELPER:-/usr/local/bin/infra-vps-register}"
 
-sudo install -d -o 1000 -g 1000 -m 0711 "${DATA_DIR}"
-sudo install -d -o 1000 -g 1000 -m 0755 /srv/drive-sync/services/busy-chat
+sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0711 "${DATA_DIR}"
+sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0755 /srv/drive-sync/services/busy-chat
 python3 deploy/prepare.py
 docker network inspect edge >/dev/null 2>&1 || docker network create edge
 docker compose pull --quiet

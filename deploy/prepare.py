@@ -131,8 +131,10 @@ def main():
     digest.update((ROOT / "config/router/default.conf").read_bytes())
     env = ROOT / ".env"
     kept = [l for l in (env.read_text().splitlines() if env.exists() else [])
-            if not l.startswith(("CONFIG_HASH=", "BUSY_CHAT_DATA_DIR="))]
-    write(env, "\n".join(kept + [f"BUSY_CHAT_DATA_DIR={data}", f"CONFIG_HASH={digest.hexdigest()[:16]}"]) + "\n")
+            if not l.startswith(("CONFIG_HASH=", "BUSY_CHAT_DATA_DIR=", "STACK_UID=", "STACK_GID="))]
+    owner = data.stat()   # контейнеры работают от владельца данных, а не от зашитого номера
+    write(env, "\n".join(kept + [f"STACK_UID={owner.st_uid}", f"STACK_GID={owner.st_gid}",
+                                 f"BUSY_CHAT_DATA_DIR={data}", f"CONFIG_HASH={digest.hexdigest()[:16]}"]) + "\n")
     print(f"Настройки готовы: https://{host}, данные в {data}")
 
 
