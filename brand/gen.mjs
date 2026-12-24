@@ -1,64 +1,19 @@
 // Рисует бренд «Незабудка» и готовит файлы для веб-версии. Запуск: npm ci && node brand/gen.mjs
 // Исходники (*.svg) – в brand/, готовое для сервера – в brand/public/, контрольный лист – docs/images/brand-sheet.png.
-// Геометрия и цвета перенесены из docs/mockups/nezabudka.html, вид «Линии», тон «Один цвет»: правится сначала макет.
+// Сам цветок и его цвета – в flower.mjs, движение – в motion.mjs.
 import sharp from 'sharp';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { DARK, FIELD, ICON, LIGHT, PLATE, flower, icon, logo, placed, plate, svg } from './flower.mjs';
 
 const HERE = new URL('./', import.meta.url).pathname;
 const PUBLIC = `${HERE}public/`, SHEET = `${HERE}../docs/images/`;
 for (const dir of [`${PUBLIC}icons`, SHEET]) mkdirSync(dir, { recursive: true });
 
-const LIGHT = { bg: '#FBFAF8', ink: '#171513', muted: '#635D57', blue: '#2F6FD0', pink: '#D6478A', eye: '#DD9A12' };
-const DARK = { bg: '#1D1C1B', ink: '#F6F3EF', muted: '#B3ABA3', blue: '#8FBFFF', pink: '#FF9CC8', eye: '#FFD25E' };
-const PLATE = '#1F3F86';   // подложка иконки, «Синяя» из макета
-
-// ---- Цветок ----
-const HERO = 1, TAU = Math.PI * 2, FIELD = 1024, K = FIELD / 200;   // макет рисует в поле 200
-const P = (r, a) => [100 + Math.sin(a) * r, 100 - Math.cos(a) * r];
-const n2 = (x) => (x * K).toFixed(2);
-const xy = (p) => p.map(n2).join(' ');
-const shape = (size) => size <= 16 ? { w: 12, r0: 30, r1: 92, eye: 12 } : size <= 28 ? { w: 9, r0: 28, r1: 94, eye: 10 }
-  : size <= 70 ? { w: 5, r0: 26, r1: 96, eye: 9 } : size <= 130 ? { w: 3, r0: 25, r1: 97, eye: 8 } : { w: 2.4, r0: 24, r1: 98, eye: 8 };
-const raysFor = (size) => size <= 28 ? 0 : size <= 48 ? 5 : size <= 70 ? 7 : size <= 130 ? 9 : 11;
-
-function ray(a, s, k, n) {   // клин: у середины тоньше, к краю толще
-  const R = s.r1, t = k / (n - 1) * 2 - 1, r0 = s.r0 + 4;
-  const end = R - (R - r0) * .2 * Math.abs(t) ** 2.6, from = r0 + (k % 2 ? (R - r0) * .2 : 0);
-  const wide = (r) => { const u = (r - r0) / (R - r0); return (1 - u) ** 2 * .24 + 2 * u * (1 - u) * .64 + u * u * .42; };
-  const left = [], right = [];
-  let h = 0;
-  for (let j = 0; j <= 10; j++) {
-    const r = from + (end - from) * j / 10, w = wide(r), d = w / (n - 1) * .56;
-    left.push(xy(P(r, a + t * w - d))); right.unshift(xy(P(r, a + t * w + d))); h = r * d;
-  }
-  return `M${left.join('L')}A${n2(h)} ${n2(h)} 0 0 1 ${right.join('L')}Z`;
-}
-function petal(a, s) {
-  const R = s.r1, q = (r, t) => xy(P(r, a + t));
-  return `M${q(s.r0, 0)}C${q(s.r0 + 12, -.62)} ${q(R * .72, -.66)} ${q(R * .86, -.4)}C${q(R * .99, -.24)} ${q(R, -.12)} ${q(R, 0)}`
-    + `C${q(R, .12)} ${q(R * .99, .24)} ${q(R * .86, .4)}C${q(R * .72, .66)} ${q(s.r0 + 12, .62)} ${q(s.r0, 0)}Z`;
-}
-// size – для какой величины рисунок: чем мельче, тем меньше деталей. mono – один цвет, без глазка.
-function flower(size, colors, mono) {
-  const s = shape(size), n = raysFor(size), out = [];
-  for (let i = 0; i < 5; i++) {
-    const a = i * TAU / 5, color = mono ?? (i === HERO ? colors.pink : colors.blue);
-    if (n) for (let k = 0; k < n; k++) out.push(`<path fill="${color}" d="${ray(a, s, k, n)}"/>`);
-    else out.push(`<path fill="${color}" fill-opacity=".2" stroke="${color}" stroke-width="${n2(s.w)}" stroke-linejoin="round" d="${petal(a, s)}"/>`);
-  }
-  if (!mono) out.push(`<circle cx="${FIELD / 2}" cy="${FIELD / 2}" r="${n2(s.eye)}" fill="${colors.eye}"/>`);
-  return out.join('\n');
-}
-const svg = (body, w = FIELD, h = w) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">\n${body}\n</svg>\n`;
-const placed = (body, x, y, side, extra = '') =>
-  `<g transform="translate(${x} ${y}) scale(${side / FIELD})"${extra}>\n${body}\n</g>`;
-
 // ---- Исходники ----
 const source = {
   'mark.svg': svg(flower(180, LIGHT)),
   'mark-dark.svg': svg(flower(180, DARK)),
-  'mark-icon.svg': svg(flower(66, DARK)),     // для подложки: лучей меньше, иконку видят мелкой
+  'mark-icon.svg': svg(flower(ICON, DARK)),
   'mark-small.svg': svg(flower(24, LIGHT)),
   'mark-small-dark.svg': svg(flower(24, DARK)),
   'mono.svg': svg(flower(48, null, '#000')),
@@ -71,16 +26,16 @@ ${placed(flower(180, null, '#8FBFFF'), 1010, 420, 900, ' opacity=".08"')}`, 1920
 for (const [name, text] of Object.entries(source)) writeFileSync(HERE + name, text);
 
 // ---- Картинки для сервера ----
-const plate = (size, round) => `<rect width="${size}" height="${size}" rx="${size * round}" fill="${PLATE}"/>`;
-const icon = (size, share, round) => svg(plate(size, round) + '\n'
-  + placed(flower(66, DARK), size * (1 - share) / 2, size * (1 - share) / 2, size * share), size);
 const png = (text, size) => sharp(Buffer.from(text), { density: 72 * Math.max(1, size / FIELD) })
   .resize(size, size).png({ compressionLevel: 9 }).toBuffer();
 // Углы внизу синие, а не прозрачные: iPhone закрасил бы прозрачное чёрным и сам скругляет иконку.
 for (const size of [120, 144, 152, 180, 512, 1024]) writeFileSync(`${PUBLIC}icons/${size}.png`, await png(icon(1024, .72, 0), size));
 writeFileSync(`${PUBLIC}icons/24.png`, await png(source['mark-small.svg'], 24));
 writeFileSync(`${PUBLIC}icons/app-logo.png`, await png(icon(1024, .76, .22), 512));
-writeFileSync(`${PUBLIC}logo.svg`, icon(1024, .76, .22));   // с подложкой: виден и на светлом, и на тёмном
+writeFileSync(`${PUBLIC}logo.svg`, logo());
+// Скрипт движения – один файл без import: два исходника подряд, поэтому рисунок в нём тот же, что в logo.svg.
+const plain = (file) => readFileSync(HERE + file, 'utf8').replace(/^import .*\n/gm, '').replace(/^export /gm, '');
+writeFileSync(`${PUBLIC}brand.js`, `// Создаёт brand/gen.mjs, руками не править.\n(() => {\n${plain('flower.mjs')}\n${plain('motion.mjs')}})();\n`);
 writeFileSync(`${PUBLIC}background.jpg`, await sharp(Buffer.from(source['background.svg'])).jpeg({ quality: 86, mozjpeg: true }).toBuffer());
 writeFileSync(`${PUBLIC}manifest.json`, JSON.stringify({
   name: 'Незабудка', short_name: 'Незабудка', description: 'Семейный чат', lang: 'ru', display: 'standalone',
@@ -126,16 +81,44 @@ ${rules(tokens(scales[t]))}
 .cpd-theme-dark [class*="_tooltip_"] .cpd-theme-dark {
   color: ${scales.dark.gray.split(' ')[5]};
 }
-/* На телефоне Element прячет колонку с логотипом. */
+/* Живой цветок встаёт на место картинки, размеры те же. */
+.brand-flower {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 106px;
+}
+.mx_HomePage_default .brand-flower {
+  width: 48px;
+  margin: 0 auto;
+}
+/* Плитки домашней страницы у Element всегда с белым текстом, а главный цвет тёмной темы светлый. */
+.mx_HomePage_default_buttons .mx_AccessibleButton,
+.mx_HomePage_default_buttons .mx_AccessibleButton svg {
+  color: var(--cpd-color-text-on-solid-primary);
+}
+/* На телефоне Element прячет колонку с логотипом: ставим её над полями, без выбора языка. */
 @media only screen and (max-width: 480px) {
-  .mx_AuthBody::before {
-    content: "";
-    flex: none;
+  .mx_AuthPage_modal {
+    border-radius: 4px;
+  }
+  .mx_AuthPage_modalContent {
+    flex-direction: column;
+    background-color: var(--cpd-color-bg-canvas-default);
+  }
+  .mx_AuthHeader {
+    display: block;
+    width: auto;
+    padding: 24px 10px 0;
+  }
+  .mx_AuthHeader .mx_AuthBody_language {
+    display: none;
+  }
+  .mx_AuthHeaderLogo {
     display: block;
     width: 88px;
-    height: 88px;
-    margin: 14px auto 8px;
-    background: url("/brand/logo.svg") center / contain no-repeat;
+    margin: 0 auto;
+    padding: 0;
   }
   .mx_AuthFooter a {
     display: block;
@@ -164,7 +147,7 @@ const row = (y, bg, small, mark, mono) => {
   for (const [size, body] of [[16, small], [24, small], [48, flower(48, mark)], [180, flower(180, mark)]]) {
     out.push(placed(body, x, y + 120 - size / 2, size)); x += size + 40;
   }
-  for (const round of [.5, .22]) { out.push(`<g transform="translate(${x} ${y + 60})">${plate(120, round)}${placed(flower(66, DARK), 19, 19, 82)}</g>`); x += 160; }
+  for (const round of [.5, .22]) { out.push(`<g transform="translate(${x} ${y + 60})">${plate(120, round)}${placed(flower(ICON, DARK), 19, 19, 82)}</g>`); x += 160; }
   out.push(placed(flower(48, null, mono), x, y + 96, 48), placed(flower(48, null, mono), x + 80, y + 108, 24));
   return out.join('\n');
 };
