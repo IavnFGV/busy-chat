@@ -41,7 +41,7 @@ BUSY_CHAT_DATA_DIR=/srv/services/busy-chat bash infra/scheduled-tasks/backup-to-
 5. Поменять `VPS_HOST` и отпечаток в секретах GitHub.
 
 IP сменился – сменился и адрес `nip.io`: всем войти заново по новому адресу и ввести ключ восстановления. Имена
-`@maria:busy-garden.internal` и переписка прежние. `SERVER_NAME` в `deploy/prepare.py` не менять никогда.
+`@maria:forget-me-not` и переписка прежние. `SERVER_NAME` в `deploy/prepare.py` не менять никогда.
 
 ## Неполадки
 | Что | Куда смотреть |
@@ -49,6 +49,6 @@ IP сменился – сменился и адрес `nip.io`: всем вой
 | Сообщения есть, звонок не соединяется | Порты 7881/tcp и 7882/udp в firewall хостинга; `docker compose logs livekit lk-jwt-service` |
 | Звонок не работает только в одной сети | Сеть закрывает эти порты. Отдельного TURN на 443 пока нет |
 | Не уходит большой файл | Предел 1 ГБ: `CLIENT_MAX_BODY_SIZE` в `infra/service.env` и `max_upload_size` |
-| Забыт пароль | `docker compose exec synapse hash_password -c /config/homeserver.yaml` выдаст строку; записать её: `docker compose exec postgres psql -h 127.0.0.1 -U synapse -c "UPDATE users SET password_hash='<строка>' WHERE name='@maria:busy-garden.internal'"` |
+| Забыт пароль | `docker compose exec synapse hash_password -c /config/homeserver.yaml` выдаст строку; записать её: `docker compose exec postgres psql -h 127.0.0.1 -U synapse -c "UPDATE users SET password_hash='<строка>' WHERE name='@maria:forget-me-not'"` |
 
 PostgreSQL на новую основную версию сам не переходит: снять копию, сменить образ, `deploy/restore.sh --replace`.
