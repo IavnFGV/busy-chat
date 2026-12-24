@@ -19,23 +19,36 @@ plugged into [infra-vps](https://github.com/IavnFGV/infra-vps).
 | --- | --- |
 | Synapse, PostgreSQL | Server and database |
 | LiveKit, lk-jwt-service | Calls: video forwarding and room access |
+| invite-bot | Invitations through Telegram, optional |
 | Element Web | Chat in the browser, in [our own design](docs/branding.md) (in Russian) |
 | router (nginx) | One entrance for all parts |
 
 ## Connect
-1. Android or iPhone: install **Element X** from the store. Computer: open the chat address in a browser.
-2. When signing in, choose another server and enter the chat address, `forget-me-not-<IP with dashes>.nip.io`.
-3. Sign in with the name and password you got from the owner.
+1. Ask the owner for an invitation: it has a link and a code.
+2. Open the link in a browser, a phone will do, choose a username and a password, and enter the code. The username uses
+   lowercase Latin letters and cannot be changed later. The name people see in the chat can be changed at any time.
+3. Computer: after the code you are in the chat. Android or iPhone: install **Element X** from the store, tap "Sign in",
+   enter the server `forget-me-not-<IP with dashes>.nip.io`, then the username and password. Element X itself cannot
+   create an account here, only the browser can.
 4. **Save the recovery key** when the app offers it. Without it and without a second device old messages are lost.
 
 ## Add a person
-On the server, in `/opt/dockge/stacks/busy-chat`:
+**Through Telegram.** Write "add" to the bot: it sends a ready invitation in Russian, forward it. The code works for one
+person for 7 days, a button makes one for a family of five. When the person registers, the bot tells you the username.
+The bot answers only the owner. How to turn it on: [docs/operations.md](docs/operations.md#бот-приглашений) (in Russian).
+
+**On the server**, in `/opt/dockge/stacks/busy-chat`:
 
 ```bash
-scripts/add-user.sh maria
+scripts/invite.sh              # a code for 5 people and 7 days
+scripts/invite.sh 2 30         # for 2 people and 30 days
+scripts/invite.sh list         # how many times each code was used, and until when it works
+scripts/invite.sh off <code>   # close a code
 ```
 
-The password is shown once. There is no self-registration.
+The command prints a ready message in Russian: send it to your family. Nobody can register without a code.
+
+To add a person yourself: `scripts/add-user.sh maria`. The password is shown once.
 
 ## Install
 You need a server with `infra-vps`, open ports 80, 443, **7881/tcp and 7882/udp**, and about 500 MB of free memory.
@@ -49,10 +62,11 @@ Backups and moving to another server: [docs/operations.md](docs/operations.md) (
 npm ci && npx playwright install --with-deps chromium-headless-shell
 tests/run.sh
 ```
-Starts a separate chat, checks the design, signs in, sends a file, makes a call between two browsers, backs up and restores.
+Starts a separate chat, checks the design, the invitation code and the bot (with a fake Telegram), signs in, sends a file, makes a call between two browsers, backs up and restores.
 
 ## What the server talks to
 - Notifications: through Element's service, then Google or Apple. They carry no message text.
+- Telegram: only the invitation bot, if it is on.
 - It does not connect to other Matrix servers and sends no statistics.
 
 ## Licence

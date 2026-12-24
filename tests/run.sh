@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Поднимает чат целиком в отдельном проекте compose и проверяет его. Рабочий стек не трогает.
-#   tests/run.sh           всё: вход, файлы, бренд, звонок двух браузеров, копия, восстановление
+#   tests/run.sh           всё: вход, файлы, бренд, бот и приглашение, звонок двух браузеров, копия, восстановление
 #   KEEP=1 tests/run.sh    не убирать стенд
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -9,13 +9,14 @@ export COMPOSE_FILE=docker-compose.yml:docker-compose.test.yml
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/busy-chat-test.XXXXXX")"
 export BUSY_CHAT_DATA_DIR="${WORK}/data" SERVER_PUBLIC_IP=127.0.0.1 BUSY_CHAT_PUBLIC_HOST=chat.test:8443
 export RESTORE_NO_SUDO=1
+export EGRESS_NETWORK=busy-chat-test-egress INVITE_BOT_TOKEN=123456:test-token INVITE_BOT_OWNER_ID=777
 wipe() { docker run --rm -v "${WORK}:/w" nginx:1.31-alpine sh -c 'rm -rf /w/data*' >/dev/null 2>&1 || true; }
 cleanup() {
   code=$?
-  if [[ $code -ne 0 ]]; then docker compose logs --tail 40 synapse lk-jwt-service livekit router || true; fi
+  if [[ $code -ne 0 ]]; then docker compose logs --tail 40 synapse lk-jwt-service livekit router invite-bot || true; fi
   [[ -n "${KEEP:-}" ]] && { echo "Стенд оставлен: ${WORK}"; exit $code; }
-  docker compose down -v --remove-orphans >/dev/null 2>&1 || true
-  docker network rm "${EDGE_NETWORK}" >/dev/null 2>&1 || true
+  docker compose --profile '*' down -v --remove-orphans >/dev/null 2>&1 || true
+  docker network rm "${EDGE_NETWORK}" "${EGRESS_NETWORK}" >/dev/null 2>&1 || true
   wipe; rm -rf "${WORK}"
   exit $code
 }
@@ -27,18 +28,23 @@ tls() {
   cp "${WORK}"/tls* "${BUSY_CHAT_DATA_DIR}/tls/"
 }
 python3 deploy/prepare.py --make-cert chat.test "${WORK}" tls
+python3 deploy/prepare.py --make-cert api.telegram.org "${WORK}" tls-telegram
 
 step "Запуск"
 docker network create "${EDGE_NETWORK}" >/dev/null
+docker network create --internal "${EGRESS_NETWORK}" >/dev/null
 tls
 python3 deploy/prepare.py
 docker compose up -d --wait --wait-timeout 180 --quiet-pull
+scripts/invite.sh setup-bot
 scripts/add-user.sh pavel test-pass-pavel >/dev/null
 scripts/add-user.sh maria test-pass-maria >/dev/null
 
 step "Сервер, файлы, пропуск в звонок"
 python3 tests/api.py before "${WORK}/state.json"
 step "Бренд"; node tests/brand.mjs
+step "Бот приглашений"; node tests/bot.mjs
+step "Приглашение по коду"; node tests/invite.mjs
 if [[ -z "${SKIP_CALL:-}" ]]; then step "Звонок двух браузеров"; node tests/call.mjs; fi
 
 step "Копия"
@@ -53,7 +59,8 @@ full="$(find "${WORK}/sync/backups" -name '*.full.zst' -printf '%s')"
 part="$(find "${WORK}/sync/backups" -name '*.from-*' -printf '%s')"
 [[ -n "${full}" && -n "${part}" && "${part}" -lt $((full / 2)) ]] || { echo "Копия изменений не меньше полной" >&2; exit 1; }
 
-step "Восстановление на пустом месте"
+step "Восстановление на пустом месте, без токена бота"
+unset INVITE_BOT_TOKEN INVITE_BOT_OWNER_ID
 docker compose down >/dev/null 2>&1
 mv "${BUSY_CHAT_DATA_DIR}" "${WORK}/data-old"
 # restore поднимает и стенд с TLS: его файлы кладём заранее, как другой сервис.
@@ -61,6 +68,7 @@ sed "s#\${BUSY_CHAT_DATA_DIR}/tls#${WORK}/data-old/tls#g" docker-compose.test.ym
 sed -i "s#\./tests/#${PWD}/tests/#" "${WORK}/restored.yml"
 COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml" deploy/restore.sh --from "${WORK}/sync"
 python3 tests/api.py after "${WORK}/state.json"
+[[ "$(docker compose ps --services)" != *invite-bot* ]] || { echo "Бот запущен без токена" >&2; exit 1; }
 if COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml" deploy/restore.sh --from "${WORK}/sync" 2>/dev/null; then
   echo "restore.sh не должен молча заменять живые данные" >&2; exit 1
 fi

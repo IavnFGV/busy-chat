@@ -77,6 +77,27 @@ ${['light', 'dark'].map((t) => `.cpd-theme-${t}${`.cpd-theme-${t}`.repeat(2)} {
   --cpd-font-family-sans: ${FAMILY};
 ${rules(tokens(scales[t]))}
 }`).join('\n')}
+${[['light', LIGHT], ['dark', DARK]].map(([t, c]) => `[class*="cpd-theme-${t}"] {
+  --brand-blue: ${c.blue};
+  --brand-pink: ${c.pink};
+  --brand-eye: ${c.eye};
+}`).join('\n')}
+/* Маленькие цветки в чате: не ловят мышь и не меняют высоту строк. */
+.brand-bud {
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.mx_WhoIsTypingTile_label {
+  flex: 0 1 auto;
+  color: var(--cpd-color-text-secondary);
+}
+.mx_WhoIsTypingTile .brand-bud {
+  margin-inline-start: 6px;
+}
+.mx_IncomingCallToast_title:has(> .brand-bud) {
+  grid-template-columns: auto auto 1fr auto;
+}
 /* Подсказка в тёмной теме светлая, а вторую строку в ней Element красит как на тёмном. */
 .cpd-theme-dark [class*="_tooltip_"] .cpd-theme-dark {
   color: ${scales.dark.gray.split(' ')[5]};
@@ -91,6 +112,10 @@ ${rules(tokens(scales[t]))}
 .mx_HomePage_default .brand-flower {
   width: 48px;
   margin: 0 auto;
+}
+/* Вход и регистрация: сервер один, выбирать нечего. Ошибки сервера Element пишет отдельно, выше этого блока. */
+.mx_AuthBody .mx_ServerPicker {
+  display: none;
 }
 /* Плитки домашней страницы у Element всегда с белым текстом, а главный цвет тёмной темы светлый. */
 .mx_HomePage_default_buttons .mx_AccessibleButton,
