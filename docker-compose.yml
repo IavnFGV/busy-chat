@@ -15,6 +15,7 @@ services:
     logging: *logging
     volumes:
       - ./config/router:/etc/nginx/conf.d:ro
+      - ./brand/public:/brand:ro
       - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/router:/run/router:ro
     expose: ["8080"]
     healthcheck:

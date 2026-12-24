@@ -1,0 +1,126 @@
+/* Создаёт brand/gen.mjs, руками не править. */
+@font-face {
+  font-family: Onest;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/brand/fonts/Onest.ttf") format("truetype");
+}
+/* Класс повторён, чтобы перевесить такое же правило Element. */
+.cpd-theme-light.cpd-theme-light.cpd-theme-light {
+  --cpd-font-family-sans: Onest, "Twemoji", "Apple Color Emoji", "Segoe UI Emoji", Arial, Helvetica, sans-serif, "Noto Color Emoji";
+  --cpd-color-theme-bg: #FBFAF8;
+  --cpd-color-gray-100: #FDFCFB;
+  --cpd-color-gray-200: #F8F6F4;
+  --cpd-color-gray-300: #F3F1EE;
+  --cpd-color-gray-400: #E8E4DF;
+  --cpd-color-gray-500: #D8D2CC;
+  --cpd-color-gray-600: #C9C2BB;
+  --cpd-color-gray-700: #B3ABA3;
+  --cpd-color-gray-800: #8C847C;
+  --cpd-color-gray-900: #635D57;
+  --cpd-color-gray-1000: #59534E;
+  --cpd-color-gray-1100: #4C4742;
+  --cpd-color-gray-1200: #3C3834;
+  --cpd-color-gray-1300: #2A2724;
+  --cpd-color-gray-1400: #171513;
+  --cpd-color-alpha-green-100: #F9FBFF;
+  --cpd-color-green-100: #F9FBFF;
+  --cpd-color-alpha-green-200: #F3F8FF;
+  --cpd-color-green-200: #F3F8FF;
+  --cpd-color-alpha-green-300: #E3EDFB;
+  --cpd-color-green-300: #E3EDFB;
+  --cpd-color-alpha-green-400: #D0E1F8;
+  --cpd-color-green-400: #D0E1F8;
+  --cpd-color-alpha-green-500: #B2CDF3;
+  --cpd-color-green-500: #B2CDF3;
+  --cpd-color-alpha-green-600: #98BCEE;
+  --cpd-color-green-600: #98BCEE;
+  --cpd-color-alpha-green-700: #73A3E6;
+  --cpd-color-green-700: #73A3E6;
+  --cpd-color-alpha-green-800: #4A85DA;
+  --cpd-color-green-800: #4A85DA;
+  --cpd-color-alpha-green-900: #2A66C2;
+  --cpd-color-green-900: #2A66C2;
+  --cpd-color-alpha-green-1000: #2459AB;
+  --cpd-color-green-1000: #2459AB;
+  --cpd-color-alpha-green-1100: #1F4F9A;
+  --cpd-color-green-1100: #1F4F9A;
+  --cpd-color-alpha-green-1200: #1F3F86;
+  --cpd-color-green-1200: #1F3F86;
+  --cpd-color-alpha-green-1300: #142D66;
+  --cpd-color-green-1300: #142D66;
+  --cpd-color-alpha-green-1400: #0B1B45;
+  --cpd-color-green-1400: #0B1B45;
+  --cpd-color-bg-action-primary-rest: var(--cpd-color-green-900);
+  --cpd-color-bg-action-primary-hovered: var(--cpd-color-green-1000);
+  --cpd-color-bg-action-primary-pressed: var(--cpd-color-green-1100);
+}
+.cpd-theme-dark.cpd-theme-dark.cpd-theme-dark {
+  --cpd-font-family-sans: Onest, "Twemoji", "Apple Color Emoji", "Segoe UI Emoji", Arial, Helvetica, sans-serif, "Noto Color Emoji";
+  --cpd-color-theme-bg: #1D1C1B;
+  --cpd-color-gray-100: #1A1918;
+  --cpd-color-gray-200: #211F1E;
+  --cpd-color-gray-300: #2A2827;
+  --cpd-color-gray-400: #353230;
+  --cpd-color-gray-500: #423E3B;
+  --cpd-color-gray-600: #4D4945;
+  --cpd-color-gray-700: #5F5954;
+  --cpd-color-gray-800: #857D76;
+  --cpd-color-gray-900: #B3ABA3;
+  --cpd-color-gray-1000: #BFB8B1;
+  --cpd-color-gray-1100: #CBC5BF;
+  --cpd-color-gray-1200: #DAD5D0;
+  --cpd-color-gray-1300: #E9E5E1;
+  --cpd-color-gray-1400: #F6F3EF;
+  --cpd-color-alpha-green-100: #1C2430;
+  --cpd-color-green-100: #1C2430;
+  --cpd-color-alpha-green-200: #1F2A3A;
+  --cpd-color-green-200: #1F2A3A;
+  --cpd-color-alpha-green-300: #243247;
+  --cpd-color-green-300: #243247;
+  --cpd-color-alpha-green-400: #2B3C55;
+  --cpd-color-green-400: #2B3C55;
+  --cpd-color-alpha-green-500: #2F486B;
+  --cpd-color-green-500: #2F486B;
+  --cpd-color-alpha-green-600: #375783;
+  --cpd-color-green-600: #375783;
+  --cpd-color-alpha-green-700: #456DA3;
+  --cpd-color-green-700: #456DA3;
+  --cpd-color-alpha-green-800: #6A9BDD;
+  --cpd-color-green-800: #6A9BDD;
+  --cpd-color-alpha-green-900: #8FBFFF;
+  --cpd-color-green-900: #8FBFFF;
+  --cpd-color-alpha-green-1000: #9CC6FF;
+  --cpd-color-green-1000: #9CC6FF;
+  --cpd-color-alpha-green-1100: #AACEFF;
+  --cpd-color-green-1100: #AACEFF;
+  --cpd-color-alpha-green-1200: #C0DAFF;
+  --cpd-color-green-1200: #C0DAFF;
+  --cpd-color-alpha-green-1300: #DAE9FF;
+  --cpd-color-green-1300: #DAE9FF;
+  --cpd-color-alpha-green-1400: #ECF4FF;
+  --cpd-color-green-1400: #ECF4FF;
+  --cpd-color-bg-action-primary-rest: var(--cpd-color-green-900);
+  --cpd-color-bg-action-primary-hovered: var(--cpd-color-green-1000);
+  --cpd-color-bg-action-primary-pressed: var(--cpd-color-green-1100);
+}
+/* Подсказка в тёмной теме светлая, а вторую строку в ней Element красит как на тёмном. */
+.cpd-theme-dark [class*="_tooltip_"] .cpd-theme-dark {
+  color: #4D4945;
+}
+/* На телефоне Element прячет колонку с логотипом. */
+@media only screen and (max-width: 480px) {
+  .mx_AuthBody::before {
+    content: "";
+    flex: none;
+    display: block;
+    width: 88px;
+    height: 88px;
+    margin: 14px auto 8px;
+    background: url("/brand/logo.svg") center / contain no-repeat;
+  }
+  .mx_AuthFooter a {
+    display: block;
+    margin: 4px 22px;
+  }
+}

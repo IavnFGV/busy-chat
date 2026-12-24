@@ -5,10 +5,22 @@
   "disable_custom_urls": true,
   "disable_guests": true,
   "disable_3pid_login": true,
-  "brand": "Busy Garden",
+  "brand": "Незабудка",
+  "branding": {
+    "auth_header_logo_url": "/brand/logo.svg",
+    "welcome_background_url": "/brand/background.jpg",
+    "logo_link_url": "https://${PUBLIC_HOST}/",
+    "auth_footer_links": [
+      {"text": "Основано на открытом коде Element. С компанией Element не связано", "url": "https://github.com/IavnFGV/busy-chat"}
+    ]
+  },
+  "embedded_pages": {"login_for_welcome": true},
+  "mobile_guide_toast": false,
   "show_labs_settings": false,
-  "mobile_guide_app_variant": "x",
   "features": {"feature_group_calls": true},
   "element_call": {"use_exclusively": true},
-  "setting_defaults": {"UIFeature.registration": false, "UIFeature.passwordReset": false, "UIFeature.identityServer": false}
+  "setting_defaults": {
+    "UIFeature.registration": false, "UIFeature.passwordReset": false, "UIFeature.identityServer": false,
+    "custom_themes": ${CUSTOM_THEMES}
+  }
 }
