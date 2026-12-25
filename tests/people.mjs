@@ -137,6 +137,12 @@ async function state() {
   check(answers.every((s) => s === 200), `после замирания: ${answers}`);
   await press('Проверить ещё раз');
   await row('Звонки').getByText('Работает').waitFor();
+  // Выпуск мог поднять LiveKit позже router: звонки обязаны заработать сразу, а не через полминуты.
+  compose('stop', 'livekit');
+  check(await room('stopped') >= 500, 'LiveKit остановлен, а отвечает');
+  await page.waitForTimeout(3000);
+  compose('start', 'livekit');
+  for (let i = 0; await room(`start-${i}`) !== 200; i++) { check(i < 24, 'после запуска LiveKit звонков нет 12 секунд'); await page.waitForTimeout(500); }
   console.log('ok   состояние: части чата, место; LiveKit замер – видно, ожил – все 40 звонков начались');
 }
 
