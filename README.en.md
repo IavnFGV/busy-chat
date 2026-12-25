@@ -69,7 +69,7 @@ Starts a separate chat, checks the design, the invitation link and the bot (with
 
 ## What the server talks to
 - Notifications: through Element's service, then Google or Apple. They carry no message text.
-- Telegram: only the invitation bot, if it is on.
+- Telegram: only the admin bot, if it is on.
 - It does not connect to other Matrix servers and sends no statistics.
 
 ## Licence
