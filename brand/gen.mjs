@@ -119,6 +119,11 @@ ${[['light', LIGHT], ['dark', DARK]].map(([t, c]) => `[class*="cpd-theme-${t}"] 
 .mx_AuthBody .mx_ServerPicker {
   display: none;
 }
+/* Ссылка-приглашение matrix.to: на закрытом сервере по ней не войти. Зовут через админ-бота, своих находят по имени. */
+.mx_InviteDialog_footer:has(> .mx_CopyableText),
+.mx_SpotlightDialog_hiddenResults:has(.mx_SpotlightDialog_inviteLink) {
+  display: none;
+}
 /* Плитки домашней страницы у Element всегда с белым текстом, а главный цвет тёмной темы светлый. */
 .mx_HomePage_default_buttons .mx_AccessibleButton,
 .mx_HomePage_default_buttons .mx_AccessibleButton svg {

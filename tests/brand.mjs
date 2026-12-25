@@ -312,6 +312,27 @@ async function home(page) {
   console.log('ok   цветок: домашняя страница и снова вход после выхода');
 }
 
+// Чат не предлагает отправить ссылку matrix.to: ни в «Начать чат», ни в поиске людей. Сами места в Element есть, но спрятаны.
+async function noLink(page) {
+  const hidden = async (css, name) => {
+    const link = page.locator(css);
+    await link.waitFor({ state: 'attached' });   // пропало само – Element изменился, проверьте, куда ссылка делась
+    check(!await link.isVisible(), `${name}: видна ссылка-приглашение`);
+    check(!/matrix\.to|ссылк/i.test(await page.locator('[role=dialog]').last().innerText()), `${name}: осталось слово о ссылке`);
+    await page.screenshot({ path: `${SHOTS}/brand-no-link-${name}.png` });
+    await page.keyboard.press('Escape');
+    await link.waitFor({ state: 'detached' });
+  };
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await page.locator('.mx_HomePage_button_sendDm').click();
+  await hidden('.mx_InviteDialog_footer_link', 'start');
+  await page.keyboard.press('Control+k');
+  await page.locator('#mx_SpotlightDialog_button_startChat').click();
+  await page.locator('.mx_SpotlightDialog input').fill('кого здесь нет');
+  await hidden('.mx_SpotlightDialog_inviteLink', 'search');
+  console.log('ok   ссылки matrix.to нет: «Начать чат» и поиск людей');
+}
+
 // Подсказки закрывают список чатов. Окошко звонка не прячем.
 const hideToasts = (page) => page.addStyleTag({ content: '.mx_ToastContainer:not(:has(.mx_IncomingCallToast)){display:none!important}' });
 
@@ -357,6 +378,7 @@ try {
     const client = window.mxMatrixClientPeg.get(), blob = await (await fetch('/brand/icons/180.png')).blob();
     await client.setAvatarUrl((await client.uploadContent(blob, { type: 'image/png' })).content_uri);
   });
+  await noLink(boris);
   await home(boris);
   for (const { name, failed } of pages) check(!failed.length, `${name}: не загрузилось:\n  ${failed.join('\n  ')}`);
   console.log('ok   чат светлый, тёмный и узкий: вид, шрифт, контраст; всё загрузилось');

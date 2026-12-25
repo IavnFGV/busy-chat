@@ -1,0 +1,15 @@
+diff --git a/features/startchat/impl/src/main/kotlin/io/element/android/features/startchat/impl/root/StartChatView.kt b/features/startchat/impl/src/main/kotlin/io/element/android/features/startchat/impl/root/StartChatView.kt
+index d1f91cb8..9aed1d3a 100644
+--- a/features/startchat/impl/src/main/kotlin/io/element/android/features/startchat/impl/root/StartChatView.kt
++++ b/features/startchat/impl/src/main/kotlin/io/element/android/features/startchat/impl/root/StartChatView.kt
+@@ -188,9 +188,3 @@ private fun CreateRoomActionButtonsList(
+         }
+-        item {
+-            CreateRoomActionButton(
+-                iconRes = CompoundDrawables.ic_compound_share_android,
+-                text = stringResource(id = CommonStrings.action_invite_friends_to_app, state.applicationName),
+-                onClick = onInvitePeopleClick,
+-            )
+-        }
++        // Forget-me-not: no matrix.to invitation, on a closed server nobody can register with it
+         item {
