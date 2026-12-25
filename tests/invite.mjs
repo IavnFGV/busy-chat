@@ -189,7 +189,7 @@ try {
   // Предпросмотр: мессенджер скачивает страницу без части после «#», а кто-то и открывает её в браузере.
   for (const agent of ['TelegramBot (like TwitterBot)', 'WhatsApp/2.23']) {
     const r = await api.get('/invite/', { headers: { 'User-Agent': agent, Host: 'chat.test:8443' } }), html = await r.text();
-    check(r.ok() && html.includes('Приглашение в «Незабудку»') && html.includes(`${BASE}/vector-icons/512.png`), 'нет предпросмотра');
+    check(r.ok() && html.includes('Приглашение в семейный чат Forget-me-not') && html.includes(`${BASE}/vector-icons/512.png`), 'нет предпросмотра');
     check(/default-src 'none'/.test(r.headers()['content-security-policy']) && !/unsafe/.test(r.headers()['content-security-policy']), 'нет строгой CSP');
   }
   await Promise.all([0, 1].map(async (i) => { const p = await open(`preview${i}`, phoneLink.link); await title(p, 'Добро пожаловать'); await p.context().close(); delete pages[`preview${i}`]; }));
