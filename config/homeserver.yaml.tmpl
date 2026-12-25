@@ -26,6 +26,11 @@ database:
 caches:
   global_factor: 0.5
 
+# Действия с аккаунтами для админ-бота: synapse/family_accounts.py
+modules:
+  - module: family_accounts.Accounts
+    config: {key: "${ACCOUNTS_KEY}"}
+
 log_config: /config/log.yaml
 signing_key_path: /config/signing.key
 registration_shared_secret: "${REGISTRATION_SHARED_SECRET}"

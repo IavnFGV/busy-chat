@@ -50,6 +50,14 @@ textarea {
   width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; resize: none;
   background: var(--raised); color: var(--ink); font: inherit; word-break: break-all;
 }
+ul { margin: 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+li:first-child { border-top: 0; }
+li.bad, li.bad .note { color: var(--warning); }
+button.small { width: auto; flex: none; }
+button.row { text-align: start; border: 1px solid var(--line); overflow-wrap: anywhere; }
+button.row .note { display: block; }
+.secret { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); font-size: 20px; text-align: center; user-select: all; }
 .trouble { padding: 12px 14px; border-radius: 9px; background: var(--warning-tint); }
 .trouble h2 { color: var(--warning); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

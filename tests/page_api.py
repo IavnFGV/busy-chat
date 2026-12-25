@@ -75,7 +75,7 @@ def create(db, people, days):
 
 api.invites.create = create
 api.invites.close = lambda db, code: code.endswith("0001")
-server = api.Server(("127.0.0.1", 0), api.Api({"token": TOKEN, "owner": str(OWNER), "address": "https://chat.test"}, with_database, log.append))
+server = api.Server(("127.0.0.1", 0), api.Api({"token": TOKEN, "owner": str(OWNER), "address": "https://chat.test", "server": "chat", "accounts_key": "k" * 64}, with_database, log.append))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 port = server.server_address[1]
 
@@ -102,12 +102,22 @@ assert len(made) == 1 and made[0] == (1, 1) and all(a == answers[0] and a[0] == 
 assert answers[0][1]["link"] == f"https://chat.test/invite/#0000-0000-0000-0001-{NOW + 86400}"
 assert call("POST", "/api/invites", {"key": "other-try"})[1]["code"] != answers[0][1]["code"]
 assert call("POST", "/api/invites/off", {"code": "0000-0000-0000-0001"})[0] == 200
-assert call("POST", "/api/invites/off", {"code": "0000-0000-0000-0009"}) == (404, {"error": "unknown"})
+unknown = call("POST", "/api/invites/off", {"code": "0000-0000-0000-0009"})
+assert unknown == (404, {"error": "unknown"}), (unknown, log)
 for body in ({}, {"key": 5}, {"key": "x"}, {"key": "a b c d e f g"}, []):
     assert call("POST", "/api/invites", body)[0] == 400, body
 assert call("POST", "/api/invites", data=b"{")[0] == 400
 assert call("POST", "/api/invites", data=b" " * 2000)[0] == 413
 print("ok   HTTP: без подписи отказ, меняет только POST, двойное нажатие – одна ссылка, большое и кривое тело")
+
+# Люди: имя проверяется до Synapse, последнего не закрыть.
+api.Api.people = lambda self, body: {"people": [{"name": "anna"}]}
+assert call("POST", "/api/people/close", {"name": "anna"}) == (409, {"error": "last"})
+for path, body in [("password", {}), ("password", {"name": "Анна"}), ("password", {"name": "a:evil"}), ("device", {"name": "anna"}), ("device", {"name": "anna", "device": 5})]:
+    assert call("POST", f"/api/people/{path}", body)[0] == 400, body
+for path in ("/api/people", "/api/state"):
+    assert call("GET", path, raw=None)[0] == 401 and call("POST", path, {})[0] == 405, path
+print("ok   люди: последнего не закрыть, кривые имена не проходят, без подписи отказ")
 
 # Молчащие собеседники занимают все потоки, но ненадолго.
 silent = [socket.create_connection(("127.0.0.1", port)) for _ in range(api.WORKERS)]

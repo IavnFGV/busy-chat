@@ -65,8 +65,11 @@ services:
     logging: *logging
     environment:
       SYNAPSE_CONFIG_PATH: /config/homeserver.yaml
+      PYTHONPATH: /modules
+      PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/synapse:/config:ro
+      - ./synapse:/modules:ro
       - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/media:/media
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8008/health"]
@@ -128,7 +131,7 @@ services:
 
   # Админ-бот в Телеграме: docs/operations.md. Включает его deploy/prepare.py, когда вписан токен.
   # Образ Synapse взят ради Python и psycopg2. Наружу – только через egress-proxy из infra-vps и только в Telegram,
-  # внутри – только к базе, под ролью, которой видны одни коды. Страничка (api.py) принимает запросы от router.
+  # внутри – к базе под своей ролью и к трём действиям с аккаунтами (synapse/family_accounts.py). Страничка (api.py) принимает запросы от router.
   admin-bot:
     profiles: [admin-bot]
     image: ghcr.io/element-hq/synapse:v1.167.1

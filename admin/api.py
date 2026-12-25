@@ -7,9 +7,14 @@ import collections
 import hashlib
 import hmac
 import json
+import os
+import pathlib
 import re
+import secrets
 import threading
 import time
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qsl
@@ -18,6 +23,12 @@ import invites
 
 PORT, BODY, AGE = 8080, 1024, 3600   # предел тела в байтах, сколько секунд живёт подпись
 WORKERS = 3                          # роли в базе разрешено 4 соединения, одно занимает сам бот
+
+
+ACCOUNTS = "http://router:8081/account"   # дальше – synapse/family_accounts.py
+BACKUP = pathlib.Path("/config/backup.json")   # пишет infra/scheduled-tasks/backup-to-drive-sync.sh
+# Что проверяет «Состояние»: ключ для странички и путь на router.
+PARTS = {"chat": "/_matrix/client/versions", "web": "/config.json", "calls": "/livekit/sfu/", "passes": "/livekit/jwt/healthz"}
 
 
 class Refused(Exception):
@@ -54,6 +65,7 @@ def check(raw, token, owner, now=None):
 class Api:
     def __init__(self, config, with_database, log):
         self.token, self.owner, self.address = config["token"], int(config["owner"]), config["address"]
+        self.server, self.key = config["server"], config["accounts_key"]
         self.with_database, self.log = with_database, log
         self.made, self.lock = collections.OrderedDict(), threading.Lock()
 
@@ -83,7 +95,62 @@ class Api:
             raise Refused(404, "unknown")
         return {"ok": True}
 
-    ROUTES = {("GET", "/api/me"): me, ("POST", "/api/invites"): invite, ("POST", "/api/invites/off"): off}
+    def people(self, body):
+        def read(db):
+            with db.cursor() as cur:
+                cur.execute("SELECT * FROM admin_bot.people()")
+                return cur.fetchall()
+        return {"people": [{"name": user[1:].split(":")[0], "shown": shown, "created": created, "devices": devices}
+                           for user, shown, created, devices in self.with_database(read)]}
+
+    def account(self, action, name, **more):
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9._=/+-]{1,200}", name):
+            raise Refused(400, "bad")
+        data = json.dumps({"action": action, "user": f"@{name}:{self.server}", **more}).encode()
+        request = urllib.request.Request(ACCOUNTS, data, {"X-Family-Key": self.key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=15):
+                return {"ok": True}
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                raise Refused(404, "gone") from None
+            raise
+
+    def password(self, body):
+        """Пароль придумываем здесь и показываем один раз. 16 случайных цифр, как в коде: их легко продиктовать."""
+        password = "-".join(f"{secrets.randbelow(10 ** 4):04}" for _ in range(4))
+        self.account("password", body.get("name"), password=password)
+        return {"password": password}
+
+    def device(self, body):
+        if not isinstance(body.get("device"), str):
+            raise Refused(400, "bad")
+        return self.account("device", body.get("name"), device=body["device"])
+
+    def close(self, body):
+        with self.lock:   # два закрытия сразу не должны оставить чат без людей
+            if len(self.people({})["people"]) < 2:
+                raise Refused(409, "last")
+            return self.account("close", body.get("name"))
+
+    def state(self, body):
+        def works(path):
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://router:8080{path}", timeout=3):
+                    return True
+            except OSError:   # и отказ, и молчание
+                return False
+        disk = os.statvfs("/config")   # каталог лежит на диске сервера
+        try:
+            backup = json.loads(BACKUP.read_text())
+        except (OSError, ValueError):
+            backup = None
+        return {"parts": {name: works(path) for name, path in PARTS.items()}, "backup": backup, "now": int(time.time()),
+                "disk": {"free": disk.f_bavail * disk.f_frsize, "total": disk.f_blocks * disk.f_frsize}}
+
+    ROUTES = {("GET", "/api/me"): me, ("GET", "/api/people"): people, ("GET", "/api/state"): state,
+              ("POST", "/api/people/password"): password, ("POST", "/api/people/device"): device, ("POST", "/api/people/close"): close,
+              ("POST", "/api/invites"): invite, ("POST", "/api/invites/off"): off}
 
     def answer(self, method, path, headers, read):
         if (method, path) == ("GET", "/api/health"):

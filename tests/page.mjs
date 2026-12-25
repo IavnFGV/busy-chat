@@ -1,33 +1,19 @@
 // Страничка админ-бота: вход, весь путь, ошибки, темы, 320 px, разделение адресов, журналы. Telegram.WebApp поддельный.
 // Снимки – в tests/results/page-*.png.
-import { createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium, request } from 'playwright';
+import { OWNER, sign, TELEGRAM } from './miniapp.mjs';
 
 const PAGE = 'https://chat-admin.test:8443', SHOTS = 'tests/results';
 mkdirSync(SHOTS, { recursive: true });
-const OWNER = +process.env.ADMIN_BOT_OWNER_ID, tag = Date.now().toString(36);
+const tag = Date.now().toString(36);
 const check = (ok, text) => { if (!ok) throw new Error(text); };
 const compose = (...args) => execFileSync('docker', ['compose', ...args], { encoding: 'utf8', maxBuffer: 1e8 });
 const at = (host) => request.newContext({ baseURL: 'https://127.0.0.1:8443', ignoreHTTPSErrors: true, extraHTTPHeaders: { Host: host } });
 const admin = await at('chat-admin.test:8443'), chat = await at('chat.test:8443'), stranger = await at('who-knows.test');
 const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP *.test 127.0.0.1', '--ignore-certificate-errors'] });
 const pages = {}, trouble = [], urls = [], codes = [];
-
-function sign({ user = OWNER, token = process.env.ADMIN_BOT_TOKEN, when = Math.floor(Date.now() / 1000) } = {}) {
-  const values = { auth_date: `${when}`, query_id: 'AAE', user: JSON.stringify({ id: user, first_name: 'Анна' }) };
-  const text = Object.keys(values).sort().map((k) => `${k}=${values[k]}`).join('\n');
-  const secret = createHmac('sha256', 'WebAppData').update(token).digest();
-  return new URLSearchParams({ ...values, hash: createHmac('sha256', secret).update(text).digest('hex') }).toString();
-}
-// Вместо файла с telegram.org. Запоминает, о чём страничка просила Telegram.
-const TELEGRAM = `(() => { const on = {}, set = window.__tg ?? {}; let back;
-  window.Telegram = { WebApp: { initData: set.initData ?? '', colorScheme: set.scheme ?? 'light', version: '9.1', asked: { shown: false },
-    isVersionAtLeast: () => true, ready() { this.asked.ready = true; }, expand() {}, setHeaderColor(c) { this.asked.header = c; }, setBackgroundColor() {},
-    onEvent(name, f) { on[name] = f; }, openTelegramLink(url) { this.asked.link = url; },
-    BackButton: { onClick(f) { back = f; }, offClick() { back = null; }, show() { Telegram.WebApp.asked.shown = true; }, hide() { Telegram.WebApp.asked.shown = false; } },
-    turn(scheme) { this.colorScheme = scheme; on.themeChanged(); }, back() { back?.(); } } }; })();`;
 
 async function open(name, { initData = sign(), scheme = 'light', width = 390, height = 700, script = true, routes = {}, ...options } = {}) {
   const context = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'ru-RU', viewport: { width, height }, deviceScaleFactor: 2, ...options });
