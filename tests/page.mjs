@@ -1,5 +1,7 @@
 // Страничка админ-бота: вход, весь путь, ошибки, темы, 320 px, разделение адресов, журналы. Telegram.WebApp поддельный.
 // Снимки – в tests/results/page-*.png.
+// page.mjs off – отдельно: бот выключен. Остановка контейнера меняет сеть компьютера, и соседний Chromium обрывает загрузки
+// (ERR_NETWORK_CHANGED), поэтому рядом с другими проверками её не запускать.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium, request } from 'playwright';
@@ -218,7 +220,11 @@ async function motion() {
   console.log('ok   ожидание видно по цветку; с выключенной анимацией всё стоит');
 }
 
-try {
+const clean = () => {
+  const log = compose('logs', '--no-log-prefix', 'admin-bot', 'router', 'synapse');
+  check(!codes.some((c) => log.includes(c)) && !/hash=|auth_date|Анна/.test(log) && !log.includes('test-token') && !log.includes(`nina-${tag}`), 'в журнале подпись, код или имя');
+};
+async function everything() {
   await access();
   await Promise.all([wholePath(), looks(), troubles(), motion()]);
   check(!trouble.length, trouble.join('\n'));
@@ -232,8 +238,13 @@ try {
   const flood = await Promise.all(Array.from({ length: 60 }, () => admin.get('/api/me')));
   const slow = flood.find((r) => r.status() === 429);
   check(slow && (await slow.json()).error === 'slow', 'перебор не остановлен');
+  clean();
+  console.log(`ok   перебор остановлен, в журналах чисто; бот занимает ${memory}, процессов ${processes}`);
+}
 
-  // Бот выключен: страничка говорит словами, чат работает.
+async function botOff() {
+
+  // Страничка говорит словами, чат работает.
   compose('stop', 'admin-bot');
   await new Promise((r) => setTimeout(r, 11000));   // router забывает старый адрес бота через 10 секунд
   const page = await open('bot-off');
@@ -243,9 +254,12 @@ try {
   await new Promise((r) => setTimeout(r, 11000));
   await button(page, 'Повторить').click();
   await button(page, MAIN).waitFor();
-  const log = compose('logs', '--no-log-prefix', 'admin-bot', 'router', 'synapse');
-  check(!codes.some((c) => log.includes(c)) && !/hash=|auth_date|Анна/.test(log) && !log.includes('test-token') && !log.includes(`nina-${tag}`), 'в журнале подпись, код или имя');
-  console.log(`ok   перебор остановлен, бот выключен – понятно и чат жив, в журналах чисто; бот занимает ${memory}, процессов ${processes}`);
+  clean();
+  console.log('ok   бот выключен – понятно и чат жив; включили – страничка работает');
+}
+
+try {
+  await (process.argv[2] === 'off' ? botOff : everything)();
 } catch (error) {
   console.error('FAIL', error.message, trouble.join('\n'));
   for (const [name, page] of Object.entries(pages)) await page.screenshot({ path: `${SHOTS}/page-fail-${name}.png` }).catch(() => {});

@@ -64,6 +64,7 @@ node tests/page.mjs > "${WORK}/page.log" 2>&1 & page=$!   # друг другу 
 node tests/brand.mjs || { wait "${page}" || true; cat "${WORK}/page.log"; exit 1; }
 wait "${page}" || { cat "${WORK}/page.log"; exit 1; }
 cat "${WORK}/page.log"
+node tests/page.mjs off
 step "Админ-бот"; node tests/bot.mjs
 step "Приглашение по коду; люди, состояние и замерший LiveKit"
 node tests/people.mjs > "${WORK}/people.log" 2>&1 & people=$!
