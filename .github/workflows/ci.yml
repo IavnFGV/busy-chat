@@ -22,7 +22,7 @@ jobs:
       - name: Скрипты без ошибок
         run: |
           shellcheck deploy/*.sh scripts/*.sh tests/*.sh infra/scheduled-tasks/*.sh
-          python3 -m py_compile deploy/prepare.py invites/*.py tests/*.py
+          python3 -m py_compile deploy/prepare.py admin/*.py tests/*.py
 
   # Весь чат целиком: вход, файл 30 МБ, видеозвонок двух браузеров, копия, восстановление.
   stack:

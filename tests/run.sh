@@ -9,11 +9,11 @@ export COMPOSE_FILE=docker-compose.yml:docker-compose.test.yml
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/busy-chat-test.XXXXXX")"
 export BUSY_CHAT_DATA_DIR="${WORK}/data" SERVER_PUBLIC_IP=127.0.0.1 BUSY_CHAT_PUBLIC_HOST=chat.test:8443
 export RESTORE_NO_SUDO=1
-export EGRESS_NETWORK=busy-chat-test-egress INVITE_BOT_TOKEN=123456:test-token INVITE_BOT_OWNER_ID=777
+export EGRESS_NETWORK=busy-chat-test-egress ADMIN_BOT_TOKEN=123456:test-token ADMIN_BOT_OWNER_ID=777
 wipe() { docker run --rm -v "${WORK}:/w" nginx:1.31-alpine sh -c 'rm -rf /w/data*' >/dev/null 2>&1 || true; }
 cleanup() {
   code=$?
-  if [[ $code -ne 0 ]]; then docker compose logs --tail 40 synapse lk-jwt-service livekit router invite-bot || true; fi
+  if [[ $code -ne 0 ]]; then docker compose logs --tail 40 synapse lk-jwt-service livekit router admin-bot || true; fi
   [[ -n "${KEEP:-}" ]] && { echo "Стенд оставлен: ${WORK}"; exit $code; }
   docker compose --profile '*' down -v --remove-orphans >/dev/null 2>&1 || true
   docker network rm "${EDGE_NETWORK}" "${EGRESS_NETWORK}" >/dev/null 2>&1 || true
@@ -60,7 +60,7 @@ part="$(find "${WORK}/sync/backups" -name '*.from-*' -printf '%s')"
 [[ -n "${full}" && -n "${part}" && "${part}" -lt $((full / 2)) ]] || { echo "Копия изменений не меньше полной" >&2; exit 1; }
 
 step "Восстановление на пустом месте, без токена бота"
-unset INVITE_BOT_TOKEN INVITE_BOT_OWNER_ID
+unset ADMIN_BOT_TOKEN ADMIN_BOT_OWNER_ID
 docker compose down >/dev/null 2>&1
 mv "${BUSY_CHAT_DATA_DIR}" "${WORK}/data-old"
 # restore поднимает и стенд с TLS: его файлы кладём заранее, как другой сервис.
@@ -68,7 +68,7 @@ sed "s#\${BUSY_CHAT_DATA_DIR}/tls#${WORK}/data-old/tls#g" docker-compose.test.ym
 sed -i "s#\./tests/#${PWD}/tests/#" "${WORK}/restored.yml"
 COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml" deploy/restore.sh --from "${WORK}/sync"
 python3 tests/api.py after "${WORK}/state.json"
-[[ "$(docker compose ps --services)" != *invite-bot* ]] || { echo "Бот запущен без токена" >&2; exit 1; }
+[[ "$(docker compose ps --services)" != *admin-bot* ]] || { echo "Бот запущен без токена" >&2; exit 1; }
 if COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml" deploy/restore.sh --from "${WORK}/sync" 2>/dev/null; then
   echo "restore.sh не должен молча заменять живые данные" >&2; exit 1
 fi

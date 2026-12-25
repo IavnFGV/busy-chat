@@ -38,7 +38,7 @@ def text(address, code, end, people, days):
 
 def bot_password(postgres_password):
     """Пароль роли бота в базе. Выводится из пароля базы: ещё один секрет хранить и переносить не нужно."""
-    return hmac.new(postgres_password.strip().encode(), b"invite-bot", hashlib.sha256).hexdigest()
+    return hmac.new(postgres_password.strip().encode(), b"admin-bot", hashlib.sha256).hexdigest()
 
 
 def normal(code):
@@ -90,30 +90,30 @@ def codes(db):
 
 
 SETUP = """
-CREATE SCHEMA IF NOT EXISTS invite_bot;
-CREATE TABLE IF NOT EXISTS invite_bot.told (user_id text PRIMARY KEY);
+CREATE SCHEMA IF NOT EXISTS admin_bot;
+CREATE TABLE IF NOT EXISTS admin_bot.told (user_id text PRIMARY KEY);
 -- Кто по какому коду вошёл. Сама таблица сессий боту закрыта: в ней хэши паролей.
 -- Функция, а не VIEW: VIEW не дал бы Synapse менять свою таблицу при обновлении.
-CREATE OR REPLACE FUNCTION invite_bot.used() RETURNS TABLE (code text, user_id text)
+CREATE OR REPLACE FUNCTION admin_bot.used() RETURNS TABLE (code text, user_id text)
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT s.d->>'m.login.registration_token', s.d->>'registered_user_id'
     FROM (SELECT serverdict::jsonb AS d FROM public.ui_auth_sessions) s
     WHERE s.d ? 'm.login.registration_token' AND s.d ? 'registered_user_id' $$;
-REVOKE ALL ON FUNCTION invite_bot.used() FROM PUBLIC;
-GRANT USAGE ON SCHEMA invite_bot TO invite_bot;
-GRANT EXECUTE ON FUNCTION invite_bot.used() TO invite_bot;
-GRANT SELECT, INSERT ON invite_bot.told TO invite_bot;
-GRANT SELECT, INSERT, UPDATE (expiry_time) ON public.registration_tokens TO invite_bot;
+REVOKE ALL ON FUNCTION admin_bot.used() FROM PUBLIC;
+GRANT USAGE ON SCHEMA admin_bot TO admin_bot;
+GRANT EXECUTE ON FUNCTION admin_bot.used() TO admin_bot;
+GRANT SELECT, INSERT ON admin_bot.told TO admin_bot;
+GRANT SELECT, INSERT, UPDATE (expiry_time) ON public.registration_tokens TO admin_bot;
 """
 
 
 def setup(db, password):
     """Роль бота: только коды и «кто вошёл». Повторный запуск безопасен, deploy/deploy.sh делает его каждый раз."""
     with db, db.cursor() as cur:
-        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = 'invite_bot'")
+        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = 'admin_bot'")
         if not cur.fetchone():
-            cur.execute("CREATE ROLE invite_bot")
-        cur.execute("ALTER ROLE invite_bot WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS "
+            cur.execute("CREATE ROLE admin_bot")
+        cur.execute("ALTER ROLE admin_bot WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS "
                     "CONNECTION LIMIT 4 PASSWORD %s", (password,))
         cur.execute(SETUP)
 

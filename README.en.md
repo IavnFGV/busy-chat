@@ -19,7 +19,7 @@ plugged into [infra-vps](https://github.com/IavnFGV/infra-vps).
 | --- | --- |
 | Synapse, PostgreSQL | Server and database |
 | LiveKit, lk-jwt-service | Calls: video forwarding and room access |
-| invite-bot | Invitations through Telegram, optional |
+| admin-bot | Administration through Telegram: invitations so far, optional |
 | Element Web | Chat in the browser, in [our own design](docs/branding.md) (in Russian) |
 | router (nginx) | One entrance for all parts |
 

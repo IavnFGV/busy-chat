@@ -1,4 +1,4 @@
-"""Телеграм-бот приглашений. Отвечает только владельцу в личке, остальным молчит.
+"""Админ-бот Незабудки в Телеграме, пока с одним разделом: приглашения. Отвечает только владельцу в личке, остальным молчит.
 
 Настройки – /config/bot.json, их пишет deploy/prepare.py. В журнал не попадают ни токен, ни коды, ни имена.
 """
@@ -21,9 +21,9 @@ HELP = (f"«{ONE}» – ссылка {invites.scope(invites.PEOPLE)}, дейст
         "Перешлите сообщение со ссылкой. Когда по ней создадут аккаунт, я напишу, какое имя выбрали.")
 # Как бот выглядит в Телеграме: что спросить, чем поставить, что должно быть. Картинку ставит человек: docs/operations.md.
 PROFILE = [
-    ("Name", {"name": "Незабудка: приглашения"}),
-    ("ShortDescription", {"short_description": "Приглашает родных в семейный чат «Незабудка»."}),
-    ("Description", {"description": "Присылаю ссылки-приглашения в семейный чат «Незабудка». Отвечаю только владельцу."}),
+    ("Name", {"name": "Forget-me-not Admin"}),
+    ("ShortDescription", {"short_description": "Управление семейным чатом «Незабудка»."}),
+    ("Description", {"description": "Помогаю управлять семейным чатом «Незабудка»: присылаю ссылки-приглашения. Отвечаю только владельцу."}),
     ("Commands", {"commands": [{"command": "add", "description": ONE}, {"command": "family", "description": FAMILY},
                                {"command": "list", "description": LIST}]}),
 ]
@@ -46,7 +46,7 @@ def say(text, markup=None):
 
 
 def database():
-    return psycopg2.connect(host="postgres", user="invite_bot", password=CONFIG["db_password"], dbname="synapse",
+    return psycopg2.connect(host="postgres", user="admin_bot", password=CONFIG["db_password"], dbname="synapse",
                             connect_timeout=5)
 
 
@@ -107,15 +107,15 @@ def handle(db, update):
 def report(db):
     """Говорит владельцу, кто вошёл по коду. Помечает после отправки: лучше сказать дважды, чем ни разу."""
     with db, db.cursor() as cur:
-        cur.execute("SELECT code, user_id FROM invite_bot.used() u "
-                    "WHERE NOT EXISTS (SELECT 1 FROM invite_bot.told t WHERE t.user_id = u.user_id)")
+        cur.execute("SELECT code, user_id FROM admin_bot.used() u "
+                    "WHERE NOT EXISTS (SELECT 1 FROM admin_bot.told t WHERE t.user_id = u.user_id)")
         fresh = cur.fetchall()
     counts = {row[0]: row for row in invites.codes(db)} if fresh else {}
     for code, user in fresh:
         _, done, people, *_ = counts.get(code, (code, "?", "?"))
         say(f"В чате новый человек. Имя для входа: {user[1:].split(':')[0]}\n{link_name(code)}: вошли {done} из {people}.")
         with db, db.cursor() as cur:
-            cur.execute("INSERT INTO invite_bot.told VALUES (%s) ON CONFLICT DO NOTHING", (user,))
+            cur.execute("INSERT INTO admin_bot.told VALUES (%s) ON CONFLICT DO NOTHING", (user,))
 
 
 def attempt(what, action):

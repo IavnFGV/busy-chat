@@ -48,7 +48,7 @@ services:
     volumes:
       - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/postgres:/var/lib/postgresql/data
       - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/postgres:/run/secrets:ro
-    networks: [default, invites]
+    networks: [default, bot-db]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U synapse -d synapse"]
       interval: 5s
@@ -124,11 +124,11 @@ services:
     labels:
       busy-chat.config: ${CONFIG_HASH:-}
 
-  # Телеграм-бот приглашений: docs/operations.md. Включает его deploy/prepare.py, когда вписан токен.
+  # Админ-бот в Телеграме: docs/operations.md. Включает его deploy/prepare.py, когда вписан токен.
   # Образ Synapse взят ради Python и psycopg2. Наружу – только через egress-proxy из infra-vps и только в Telegram,
   # внутри – только к базе, под ролью, которой видны одни коды.
-  invite-bot:
-    profiles: [invite-bot]
+  admin-bot:
+    profiles: [admin-bot]
     image: ghcr.io/element-hq/synapse:v1.167.1
     entrypoint: ["python", "-B", "/app/bot.py"]
     restart: unless-stopped
@@ -144,8 +144,8 @@ services:
     environment:
       HTTPS_PROXY: http://egress-proxy:3128
     volumes:
-      - ./invites:/app:ro
-      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/invite-bot:/config:ro
+      - ./admin:/app:ro
+      - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/admin-bot:/config:ro
     healthcheck:
       test: ["CMD-SHELL", "[ $$(($$(date +%s) - $$(stat -c %Y /tmp/alive))) -lt 180 ]"]
       interval: 30s
@@ -154,14 +154,14 @@ services:
       start_interval: 1s
     labels:
       busy-chat.config: ${CONFIG_HASH:-}
-    networks: [invites, invite-bot-egress]
+    networks: [bot-db, admin-bot-egress]
 
 networks:
-  invites:
+  bot-db:
     internal: true
-  invite-bot-egress:
+  admin-bot-egress:
     external: true
-    name: ${EGRESS_NETWORK:-egress-busy-chat-invite-bot}
+    name: ${EGRESS_NETWORK:-egress-busy-chat-admin-bot}
   edge:
     external: true
     name: ${EDGE_NETWORK:-edge}

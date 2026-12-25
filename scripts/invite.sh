@@ -7,4 +7,4 @@
 # Работает внутри контейнера synapse: там есть Python, доступ к базе и адрес чата.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-exec docker compose exec -T synapse python - "$@" < invites/invites.py
+exec docker compose exec -T synapse python - "$@" < admin/invites.py
