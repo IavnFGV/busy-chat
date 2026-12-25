@@ -79,4 +79,29 @@ python3 tests/api.py after "${WORK}/state.json"
 if COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml" deploy/restore.sh --from "${WORK}/sync" 2>/dev/null; then
   echo "restore.sh не должен молча заменять живые данные" >&2; exit 1
 fi
+step "После переезда включаем бота, как deploy.sh"
+export ADMIN_BOT_TOKEN=123456:test-token ADMIN_BOT_OWNER_ID=777
+(
+  export COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml"
+  python3 deploy/prepare.py
+  docker compose up -d --wait --wait-timeout 180
+  scripts/invite.sh setup-bot
+  # Роли в копии нет, её права должен вернуть setup-bot: всё, что бот делает в базе, под его же ролью.
+  docker compose exec -T admin-bot python -B - <<'PY'
+import sys
+sys.path.insert(0, "/app")
+import bot, invites
+code, _ = bot.with_database(lambda db: invites.create(db, 1, 1))
+assert bot.with_database(lambda db: any(row[0] == code for row in invites.codes(db)))
+assert bot.with_database(lambda db: invites.close(db, code))
+bot.with_database(bot.photo)
+def used(db):
+    with db.cursor() as cur:
+        cur.execute("SELECT count(*) FROM admin_bot.used()")
+        cur.execute("INSERT INTO admin_bot.told VALUES ('@move:test')")
+bot.with_database(used)
+PY
+  docker compose exec -T router wget -qO- http://admin-bot:8080/api/health | grep -q true
+)
+echo "ok   бот и страничка работают на восстановленной базе"
 step "Всё прошло"
