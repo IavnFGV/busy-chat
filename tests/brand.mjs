@@ -313,16 +313,27 @@ async function home(page) {
 }
 
 // Чат не предлагает отправить ссылку matrix.to: ни в «Начать чат», ни в поиске людей. Сами места в Element есть, но спрятаны.
-async function noLink(page) {
+async function noLink(page, id) {
   const hidden = async (css, name) => {
     const link = page.locator(css);
     await link.waitFor({ state: 'attached' });   // пропало само – Element изменился, проверьте, куда ссылка делась
     check(!await link.isVisible(), `${name}: видна ссылка-приглашение`);
+    check(await page.locator('[role=dialog] a[href*="matrix.to"]:visible').count() === 0, `${name}: есть ссылка matrix.to`);
     check(!/matrix\.to|ссылк/i.test(await page.locator('[role=dialog]').last().innerText()), `${name}: осталось слово о ссылке`);
     await page.screenshot({ path: `${SHOTS}/brand-no-link-${name}.png` });
     await page.keyboard.press('Escape');
     await link.waitFor({ state: 'detached' });
   };
+  // Приглашение в комнату: в подсказке Element прятал ту же ссылку под словами «поделитесь этой комнатой».
+  await page.evaluate((r) => { location.hash = `#/room/${r}`; }, id);
+  await page.locator('.mx_RoomView [role=textbox]').last().waitFor();
+  await page.evaluate((r) => window.mxDispatcher.dispatch({ action: 'view_invite', roomId: r }), id);
+  const dialog = page.locator('.mx_InviteDialog_other, [role=dialog]').last();
+  await dialog.locator('.mx_InviteDialog_helpText').waitFor();
+  check(await dialog.locator('a[href*="matrix.to"]').count() === 0, 'приглашение в комнату: есть ссылка matrix.to');
+  await page.screenshot({ path: `${SHOTS}/brand-no-link-room.png` });
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
   await page.evaluate(() => { location.hash = '#/home'; });
   await page.locator('.mx_HomePage_button_sendDm').click();
   await hidden('.mx_InviteDialog_footer_link', 'start');
@@ -378,7 +389,7 @@ try {
     const client = window.mxMatrixClientPeg.get(), blob = await (await fetch('/brand/icons/180.png')).blob();
     await client.setAvatarUrl((await client.uploadContent(blob, { type: 'image/png' })).content_uri);
   });
-  await noLink(boris);
+  await noLink(boris, id);
   await home(boris);
   for (const { name, failed } of pages) check(!failed.length, `${name}: не загрузилось:\n  ${failed.join('\n  ')}`);
   console.log('ok   чат светлый, тёмный и узкий: вид, шрифт, контраст; всё загрузилось');

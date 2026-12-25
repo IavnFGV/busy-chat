@@ -121,6 +121,7 @@ ${[['light', LIGHT], ['dark', DARK]].map(([t, c]) => `[class*="cpd-theme-${t}"] 
 }
 /* Ссылка-приглашение matrix.to: на закрытом сервере по ней не войти. Зовут через админ-бота, своих находят по имени. */
 .mx_InviteDialog_footer:has(> .mx_CopyableText),
+.mx_InviteDialog_section_hidden_suggestions_disclaimer,
 .mx_SpotlightDialog_hiddenResults:has(.mx_SpotlightDialog_inviteLink) {
   display: none;
 }
