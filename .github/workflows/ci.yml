@@ -1,10 +1,13 @@
 name: CI
 
+# Приложение для Android собирает android.yml, сервер от него не зависит.
 on:
   push:
     branches: ["**"]
+    paths-ignore: ["android/**", ".github/workflows/android.yml", "docs/images/android-icons.png"]
   pull_request:
     branches: [main]
+    paths-ignore: ["android/**", ".github/workflows/android.yml", "docs/images/android-icons.png"]
   workflow_dispatch:
 
 permissions:

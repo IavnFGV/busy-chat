@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgetmenot_about">Forget-me-not is based on the open source code of Element. It is not affiliated with Element.</string>
+    <string name="forgetmenot_about_source">Source code and licence</string>
+    <string name="forgetmenot_update">Updates</string>
+    <string name="forgetmenot_update_installed">Installed version</string>
+    <string name="forgetmenot_update_version">%1$s, build %2$d</string>
+    <string name="forgetmenot_update_test_build">Test build: a separate app next to the real one</string>
+    <string name="forgetmenot_update_checking">Checking for a new version…</string>
+    <string name="forgetmenot_update_none">You have the latest version</string>
+    <string name="forgetmenot_update_failed">Could not check. Is the internet on?</string>
+    <string name="forgetmenot_update_available">New version: %1$s, build %2$d</string>
+    <string name="forgetmenot_update_how">The file opens in the browser. When it is downloaded, tap it and choose “Update”. Chats stay in place.</string>
+    <string name="forgetmenot_update_download">Download</string>
+    <string name="forgetmenot_update_again">Check again</string>
+    <string name="forgetmenot_feedback">Write to the author</string>
+    <string name="forgetmenot_feedback_bug">Something does not work</string>
+    <string name="forgetmenot_feedback_idea">An idea or a wish</string>
+    <string name="forgetmenot_feedback_text">What happened?</string>
+    <string name="forgetmenot_feedback_contact">How to reach you, optional</string>
+    <string name="forgetmenot_feedback_preview">This is all that will be sent</string>
+    <string name="forgetmenot_feedback_privacy">Messages, contacts, photos and logs are not sent.</string>
+    <string name="forgetmenot_feedback_send">Send</string>
+    <string name="forgetmenot_feedback_sent">Sent. Thank you!</string>
+    <string name="forgetmenot_feedback_more">Write another</string>
+    <string name="forgetmenot_feedback_failed">Not sent: %1$s. The report is kept on the phone, nothing is lost.</string>
+    <string name="forgetmenot_feedback_offline">no connection</string>
+    <string name="forgetmenot_feedback_later">too many reports, try in an hour</string>
+    <string name="forgetmenot_feedback_refused">the server refused, code %1$d</string>
+    <string name="forgetmenot_feedback_unavailable">sending is not set up in this build</string>
+    <string name="forgetmenot_feedback_unsent">there is an unsent report</string>
+    <string name="forgetmenot_feedback_retry">Send again</string>
+    <string name="forgetmenot_feedback_save">Save as a file</string>
+    <string name="forgetmenot_feedback_saved">Saved</string>
+    <string name="forgetmenot_feedback_save_failed">Could not save</string>
+    <string name="forgetmenot_feedback_delete">Delete</string>
+</resources>

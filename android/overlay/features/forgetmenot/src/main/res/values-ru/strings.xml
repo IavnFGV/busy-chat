@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgetmenot_about">Основано на открытом коде Element. С компанией Element не связано.</string>
+    <string name="forgetmenot_about_source">Исходный код и лицензия</string>
+    <string name="forgetmenot_update">Обновление</string>
+    <string name="forgetmenot_update_installed">Установленная версия</string>
+    <string name="forgetmenot_update_version">%1$s, сборка %2$d</string>
+    <string name="forgetmenot_update_test_build">Пробная сборка: отдельное приложение рядом с настоящим</string>
+    <string name="forgetmenot_update_checking">Смотрю, есть ли новая версия…</string>
+    <string name="forgetmenot_update_none">Установлена последняя версия</string>
+    <string name="forgetmenot_update_failed">Не удалось проверить. Есть ли интернет?</string>
+    <string name="forgetmenot_update_available">Новая версия: %1$s, сборка %2$d</string>
+    <string name="forgetmenot_update_how">Файл откроется в браузере. Когда скачается, нажмите на него и выберите «Обновить». Переписка останется на месте.</string>
+    <string name="forgetmenot_update_download">Скачать</string>
+    <string name="forgetmenot_update_again">Проверить ещё раз</string>
+    <string name="forgetmenot_feedback">Написать автору</string>
+    <string name="forgetmenot_feedback_bug">Что-то не работает</string>
+    <string name="forgetmenot_feedback_idea">Идея или пожелание</string>
+    <string name="forgetmenot_feedback_text">Что случилось?</string>
+    <string name="forgetmenot_feedback_contact">Как с вами связаться, необязательно</string>
+    <string name="forgetmenot_feedback_preview">Уйдёт только это</string>
+    <string name="forgetmenot_feedback_privacy">Сообщения, контакты, фотографии и журналы не отправляются.</string>
+    <string name="forgetmenot_feedback_send">Отправить</string>
+    <string name="forgetmenot_feedback_sent">Отправлено. Спасибо!</string>
+    <string name="forgetmenot_feedback_more">Написать ещё</string>
+    <string name="forgetmenot_feedback_failed">Не отправлено: %1$s. Отзыв остался на телефоне, ничего не пропало.</string>
+    <string name="forgetmenot_feedback_offline">нет связи</string>
+    <string name="forgetmenot_feedback_later">слишком много отзывов, попробуйте через час</string>
+    <string name="forgetmenot_feedback_refused">сервер отказал, код %1$d</string>
+    <string name="forgetmenot_feedback_unavailable">в этой сборке отправка не настроена</string>
+    <string name="forgetmenot_feedback_unsent">есть неотправленный отзыв</string>
+    <string name="forgetmenot_feedback_retry">Отправить ещё раз</string>
+    <string name="forgetmenot_feedback_save">Сохранить в файл</string>
+    <string name="forgetmenot_feedback_saved">Сохранено</string>
+    <string name="forgetmenot_feedback_save_failed">Не удалось сохранить</string>
+    <string name="forgetmenot_feedback_delete">Удалить</string>
+</resources>

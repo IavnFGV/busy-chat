@@ -1,0 +1,186 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index bcdf5cf4..4bbd5c34 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -61,3 +61,3 @@ android {
+         ndk {
+-            abiFilters += listOf("armeabi-v7a", "x86", "arm64-v8a", "x86_64")
++            abiFilters += listOf("arm64-v8a")
+         }
+@@ -71,3 +71,3 @@ android {
+                 // Enables building multiple APKs per ABI. This should be disabled when building an AAB.
+-                isEnable = !buildingAppBundle
++                isEnable = false // Forget-me-not: one APK, arm64 only
+ 
+@@ -111,2 +111,14 @@ android {
+ 
++    // Forget-me-not: without our own key this is a test build, a separate application next to the real one.
++    val forgetMeNotKeystore = System.getenv("FORGETMENOT_KEYSTORE").orEmpty()
++    val isForgetMeNotTestBuild = forgetMeNotKeystore.isEmpty()
++    if (!isForgetMeNotTestBuild) {
++        signingConfigs.register("forgetmenot") {
++            storeFile = file(forgetMeNotKeystore)
++            storePassword = System.getenv("FORGETMENOT_KEYSTORE_PASSWORD")
++            keyAlias = "forgetmenot"
++            keyPassword = System.getenv("FORGETMENOT_KEYSTORE_PASSWORD")
++        }
++    }
++
+     val baseAppName = BuildTimeConfig.APPLICATION_NAME
+@@ -129,3 +141,3 @@ android {
+         getByName("release") {
+-            resValue("string", "app_name", baseAppName)
++            resValue("string", "app_name", if (isForgetMeNotTestBuild) "$baseAppName (проба)" else baseAppName)
+             resValue(
+@@ -133,5 +145,6 @@ android {
+                 "login_redirect_scheme",
+-                oAuthRedirectSchemeBase,
++                if (isForgetMeNotTestBuild) "$oAuthRedirectSchemeBase.test" else oAuthRedirectSchemeBase,
+             )
+-            signingConfig = signingConfigs.getByName("debug")
++            applicationIdSuffix = if (isForgetMeNotTestBuild) ".test" else null
++            signingConfig = signingConfigs.getByName(if (isForgetMeNotTestBuild) "debug" else "forgetmenot")
+ 
+diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
+index d666cadd..bff31445 100644
+--- a/app/src/main/res/values/colors.xml
++++ b/app/src/main/res/values/colors.xml
+@@ -9,5 +9,5 @@
+     <!-- Must be equal to DarkColorTokens.colorThemeBg -->
+-    <color name="splashscreen_bg_dark">#FF101317</color>
++    <color name="splashscreen_bg_dark">#FF1D1C1B</color>
+     <!-- Must be equal to LightColorTokens.colorThemeBg -->
+-    <color name="splashscreen_bg_light">#FFFFFFFF</color>
++    <color name="splashscreen_bg_light">#FFFBFAF8</color>
+ </resources>
+diff --git a/appconfig/build.gradle.kts b/appconfig/build.gradle.kts
+index e3554993..2fd6f057 100644
+--- a/appconfig/build.gradle.kts
++++ b/appconfig/build.gradle.kts
+@@ -27,3 +27,3 @@ android {
+             } else {
+-                "https://element.io/cookie-policy"
++                "https://github.com/IavnFGV/busy-chat/blob/main/android/README.md#что-отправляет-приложение"
+             },
+@@ -35,3 +35,3 @@ android {
+             } else {
+-                "https://rageshakes.element.io/api/submit"
++                "" // Forget-me-not: nothing goes to Element, see features/forgetmenot
+             },
+@@ -43,3 +43,3 @@ android {
+             } else {
+-                "element-x-android"
++                ""
+             },
+diff --git a/appconfig/src/main/kotlin/io/element/android/appconfig/ApplicationConfig.kt b/appconfig/src/main/kotlin/io/element/android/appconfig/ApplicationConfig.kt
+index e1ae6896..e837cc22 100644
+--- a/appconfig/src/main/kotlin/io/element/android/appconfig/ApplicationConfig.kt
++++ b/appconfig/src/main/kotlin/io/element/android/appconfig/ApplicationConfig.kt
+@@ -26,3 +26,3 @@ object ApplicationConfig {
+      */
+-    const val PRODUCTION_APPLICATION_NAME: String = "Element"
++    const val PRODUCTION_APPLICATION_NAME: String = "Незабудка"
+ 
+@@ -33,3 +33,3 @@ object ApplicationConfig {
+      */
+-    const val DESKTOP_APPLICATION_NAME: String = "Element"
++    const val DESKTOP_APPLICATION_NAME: String = "Незабудка"
+ }
+diff --git a/appconfig/src/main/kotlin/io/element/android/appconfig/LearnMoreConfig.kt b/appconfig/src/main/kotlin/io/element/android/appconfig/LearnMoreConfig.kt
+index 85558689..c36f505f 100644
+--- a/appconfig/src/main/kotlin/io/element/android/appconfig/LearnMoreConfig.kt
++++ b/appconfig/src/main/kotlin/io/element/android/appconfig/LearnMoreConfig.kt
+@@ -11,7 +11,7 @@ package io.element.android.appconfig
+ object LearnMoreConfig {
+-    const val ENCRYPTION_URL: String = "https://element.io/help#encryption"
+-    const val DEVICE_VERIFICATION_URL: String = "https://element.io/help#encryption-device-verification"
+-    const val SECURE_BACKUP_URL: String = "https://element.io/help#encryption5"
+-    const val IDENTITY_CHANGE_URL: String = "https://element.io/help#encryption18"
+-    const val HISTORY_VISIBLE_URL: String = "https://element.io/en/help#e2ee-history-sharing"
++    const val ENCRYPTION_URL: String = "https://matrix.org/docs/matrix-concepts/end-to-end-encryption/"
++    const val DEVICE_VERIFICATION_URL: String = "https://matrix.org/docs/matrix-concepts/end-to-end-encryption/"
++    const val SECURE_BACKUP_URL: String = "https://matrix.org/docs/matrix-concepts/end-to-end-encryption/"
++    const val IDENTITY_CHANGE_URL: String = "https://matrix.org/docs/matrix-concepts/end-to-end-encryption/"
++    const val HISTORY_VISIBLE_URL: String = "https://matrix.org/docs/matrix-concepts/end-to-end-encryption/"
+ }
+diff --git a/appconfig/src/main/kotlin/io/element/android/appconfig/NotificationConfig.kt b/appconfig/src/main/kotlin/io/element/android/appconfig/NotificationConfig.kt
+index cac2f8a8..fe0033d5 100644
+--- a/appconfig/src/main/kotlin/io/element/android/appconfig/NotificationConfig.kt
++++ b/appconfig/src/main/kotlin/io/element/android/appconfig/NotificationConfig.kt
+@@ -30,3 +30,3 @@ object NotificationConfig {
+     @ColorInt
+-    val NOTIFICATION_ACCENT_COLOR: Int = "#FF0DBD8B".toColorInt()
++    val NOTIFICATION_ACCENT_COLOR: Int = "#FF2F6FD0".toColorInt()
+ }
+diff --git a/appconfig/src/main/kotlin/io/element/android/appconfig/OnBoardingConfig.kt b/appconfig/src/main/kotlin/io/element/android/appconfig/OnBoardingConfig.kt
+index c59f5d19..e4ac100c 100644
+--- a/appconfig/src/main/kotlin/io/element/android/appconfig/OnBoardingConfig.kt
++++ b/appconfig/src/main/kotlin/io/element/android/appconfig/OnBoardingConfig.kt
+@@ -12,3 +12,3 @@ object OnBoardingConfig {
+     /** Whether the user can create an account using the app. */
+-    const val CAN_CREATE_ACCOUNT = true
++    const val CAN_CREATE_ACCOUNT = false
+ }
+diff --git a/plugins/src/main/kotlin/ModulesConfig.kt b/plugins/src/main/kotlin/ModulesConfig.kt
+index 60324c26..2d7cfeaf 100644
+--- a/plugins/src/main/kotlin/ModulesConfig.kt
++++ b/plugins/src/main/kotlin/ModulesConfig.kt
+@@ -35,7 +35,4 @@ object ModulesConfig {
+     } else {
+-        println("Analytics enabled with Posthog and Sentry")
+-        AnalyticsConfig.Enabled(
+-            withPosthog = true,
+-            withSentry = true,
+-        )
++        println("Analytics disabled")
++        AnalyticsConfig.Disabled
+     }
+diff --git a/plugins/src/main/kotlin/Versions.kt b/plugins/src/main/kotlin/Versions.kt
+index f8187214..de602ec7 100644
+--- a/plugins/src/main/kotlin/Versions.kt
++++ b/plugins/src/main/kotlin/Versions.kt
+@@ -56,4 +56,6 @@ object Versions {
+      */
+-    const val VERSION_CODE = (2000 + versionYear) * 10_000 + versionMonth * 100 + versionReleaseNumber
+-    val VERSION_NAME = "$versionYear.${versionMonth.toString().padStart(2, '0')}.$versionReleaseNumber"
++    // Forget-me-not: our own build number, set by android/build.sh
++    val VERSION_CODE: Int get() = System.getenv("FORGETMENOT_BUILD")?.toInt() ?: 1
++    val VERSION_NAME: String get() = System.getenv("FORGETMENOT_VERSION_NAME")
++        ?: "$versionYear.${versionMonth.toString().padStart(2, '0')}.$versionReleaseNumber-local"
+ 
+diff --git a/plugins/src/main/kotlin/config/BuildTimeConfig.kt b/plugins/src/main/kotlin/config/BuildTimeConfig.kt
+index 628d5985..01281fc7 100644
+--- a/plugins/src/main/kotlin/config/BuildTimeConfig.kt
++++ b/plugins/src/main/kotlin/config/BuildTimeConfig.kt
+@@ -11,12 +11,12 @@ package config
+ object BuildTimeConfig {
+-    const val APPLICATION_ID = "io.element.android.x"
+-    const val APPLICATION_NAME = "Element X"
+-    val METADATA_HOST_REVERSED: String? = null
+-    val OAUTH_CLIENT_URL_PATH: String? = "apps/android"
+-    val URL_WEBSITE: String? = null
+-    val URL_LOGO: String? = null
+-    val URL_COPYRIGHT: String? = null
+-    val URL_ACCEPTABLE_USE: String? = null
+-    val URL_PRIVACY: String? = null
+-    val URL_POLICY: String? = null
++    const val APPLICATION_ID = "io.github.iavnfgv.forgetmenot"
++    const val APPLICATION_NAME = "Незабудка"
++    val METADATA_HOST_REVERSED: String? = "io.github.iavnfgv"
++    val OAUTH_CLIENT_URL_PATH: String? = null
++    val URL_WEBSITE: String? = "https://github.com/IavnFGV/busy-chat"
++    val URL_LOGO: String? = "https://github.com/IavnFGV/busy-chat/raw/main/brand/public/icons/512.png"
++    val URL_COPYRIGHT: String? = "https://github.com/IavnFGV/busy-chat/blob/main/LICENSE"
++    val URL_ACCEPTABLE_USE: String? = "https://github.com/IavnFGV/busy-chat/blob/main/android/README.md#что-отправляет-приложение"
++    val URL_PRIVACY: String? = "https://github.com/IavnFGV/busy-chat/blob/main/android/README.md#что-отправляет-приложение"
++    val URL_POLICY: String? = "https://github.com/IavnFGV/busy-chat/blob/main/android/README.md#что-отправляет-приложение"
+     val SERVICES_MAPTILER_BASE_URL: String? = null
+@@ -33,6 +33,6 @@ object BuildTimeConfig {
+     const val PUSH_CONFIG_INCLUDE_UNIFIED_PUSH: Boolean = true
+-    val PUSHER_APP_ID_RELEASE: String? = null
++    val PUSHER_APP_ID_RELEASE: String? = "io.github.iavnfgv.forgetmenot"
+     val PUSHER_APP_ID_DEBUG: String? = null
+     val PUSHER_APP_ID_NIGHTLY: String? = null
+-    const val ELEMENT_LINKS_ENABLED: Boolean = true
++    const val ELEMENT_LINKS_ENABLED: Boolean = false
+     const val ELEMENT_MOBILE_LINK_PATH: String = "/element/"

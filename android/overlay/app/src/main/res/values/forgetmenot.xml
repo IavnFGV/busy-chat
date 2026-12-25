@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Строка приложения сильнее одноимённой строки модуля, поэтому файлы переводов Element не трогаем. -->
+<resources>
+    <string name="screen_onboarding_sign_in_to">Sign in</string>
+    <string name="screen_room_timeline_legacy_call">Unsupported call. Ask the caller to update their app.</string>
+    <string name="screen_notification_settings_sound_element_default">Usual</string>
+    <string name="screen_notification_settings_sound_element_fade">Soft</string>
+    <string name="screen_incoming_call_subtitle_android">Incoming call</string>
+    <string name="call_invalid_audio_device_bluetooth_devices_disabled">Calls cannot use Bluetooth audio devices in this Android version. Please select a different audio device.</string>
+</resources>
