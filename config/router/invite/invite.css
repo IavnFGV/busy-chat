@@ -1,0 +1,47 @@
+/* Страница приглашения. Шрифт и живой цветок – из /brand/brand.css, цвета – из brand/flower.mjs и brand/gen.mjs. */
+:root {
+  --bg: #FBFAF8; --ink: #171513; --muted: #635D57; --line: #8C847C; --blue: #2A66C2; --on-blue: #FFF; --bad: #C62828; --soft: #F3F1EE;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1D1C1B; --ink: #F6F3EF; --muted: #B3ABA3; --line: #857D76; --blue: #8FBFFF; --on-blue: #0B1B45; --bad: #FF8A80; --soft: #2A2827; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 Onest, system-ui, sans-serif; }
+main { max-width: 480px; margin: 0 auto; padding: 24px 20px 40px; }
+.logo { width: 88px; margin: 0 auto 16px; }
+.logo img { display: block; width: 100%; }
+h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+h1:focus { outline: none; }
+label { display: block; margin-top: 20px; font-weight: 600; }
+input {
+  width: 100%; margin-top: 4px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--ink); font: inherit;
+}
+input[aria-invalid="true"] { border-color: var(--bad); }
+:is(input, button, a):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.reveal { display: flex; gap: 8px; align-items: end; }
+.reveal input { min-width: 0; }
+button, a.main {
+  padding: 11px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--ink);
+  font: inherit; cursor: pointer;
+}
+.main, a.main {
+  display: block; width: 100%; margin-top: 24px; border-color: var(--blue); background: var(--blue); color: var(--on-blue);
+  font-weight: 600; text-align: center; text-decoration: none;
+}
+button:disabled { opacity: .6; cursor: default; }
+.help { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.note { margin: 4px 0 0; color: var(--bad); font-size: 15px; }
+.note:empty { display: none; }
+#until { margin-top: 20px; text-align: center; }
+#wait, #desk, #over { text-align: center; }
+a { color: var(--blue); }
+ol { padding-left: 24px; }
+li { margin-top: 14px; }
+.copy { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+code { padding: 9px 10px; border-radius: 10px; background: var(--soft); font: inherit; font-weight: 600; overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+@media (min-width: 600px) {
+  body { min-height: 100vh; padding: 40px 0; background: #1F3F86 url("/brand/background.jpg") center / cover fixed; }
+  main { padding: 32px 40px 40px; border-radius: 20px; background: var(--bg); }
+}

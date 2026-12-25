@@ -30,7 +30,7 @@ async function register(user, code) {
   if ((await first.json()).error) return first.status();
   return (await post({ ...body, auth: { type: 'm.login.dummy', session } })).status();
 }
-const codeOf = (message) => message.text.match(/дефисами: (\d{4}(?:-\d{4}){3})$/m)?.[1];
+const codeOf = (message) => message.text.match(/^https:\/\/chat\.test:8443\/invite\/#(\d{4}(?:-\d{4}){3})-\d{10}$/m)?.[1];
 
 try {
   // Чужой в личке, владелец в группе, чужой с кнопкой: молчание. Потом владелец – и ответ только ему.
@@ -40,28 +40,32 @@ try {
   await write('Добавить нового пользователя');
   const [text, note] = await answers(2, 'приглашение');
   const code = codeOf(text);
-  check(code && text.text.includes('https://chat.test:8443/#/register') && note.text.includes('Людей: 1'), `приглашение: ${JSON.stringify([text, note])}`);
+  check(code && !text.reply_markup.inline_keyboard && text.text.endsWith('Ссылка на 1 человека, действует сутки.')
+    && note.text.includes(`…${code.slice(-4)} на 1 человека`) && note.reply_markup.inline_keyboard[0][0].callback_data === `off:${code}`, `приглашение: ${JSON.stringify([text, note])}`);
   check((await state()).sent.every((m) => m.method !== 'sendMessage' || m.chat_id === OWNER) && !(await state()).sent.some((m) => m.method === 'answerCallbackQuery'), 'бот ответил чужому');
   console.log('ok   бот молчит чужому и в группе, владельцу даёт приглашение');
 
   check(await register(`lena-${tag}`, code) === 200, 'код от бота не подошёл');
   const [joined] = await answers(1, 'новый человек');
-  check(joined.text.includes(`Имя: lena-${tag}\n`) && joined.text.includes('1 из 1'), `новый человек: ${joined.text}`);
+  check(joined.text.includes(`Имя для входа: lena-${tag}\n`) && joined.text.includes('вошли 1 из 1'), `новый человек: ${joined.text}`);
   check(await register(`nobody-${tag}`, code) === 401, 'код на одного сработал дважды');
   console.log('ok   по коду от бота человек зарегистрировался, владельцу пришло его имя');
 
   await write('Приглашение на семью');
   const [family, about] = await answers(2, 'семейное приглашение');
-  check(about.text.includes('Людей: 5'), about.text);
-  await write('Действующие коды');
+  check(about.text.includes('на 5 человек, действует 7 дней'), about.text);
+  await write('Действующие ссылки');
   const [listed] = await answers(1, 'список');
-  check(listed.text.includes(codeOf(family)) && listed.text.includes('0 из 5'), `список: ${listed.text}`);
+  check(listed.text.includes(codeOf(family).slice(-4)) && listed.text.includes('вошли 0 из 5, осталось 7 дней.'), `список: ${listed.text}`);
   await press(listed.reply_markup.inline_keyboard[0][0].callback_data);
-  check((await answers(1, 'отключение'))[0].text.includes('закрыт'), 'код не закрыт');
+  check((await answers(1, 'отключение'))[0].text.includes('отключена'), 'ссылка не отключена');
   check(await register(`nobody-${tag}`, codeOf(family)) === 401, 'отключённый код сработал');
   await write('/start');
   check((await answers(1, 'подсказка'))[0].reply_markup.keyboard, 'нет кнопок');
-  console.log('ok   семейное приглашение, список, отключение кнопкой');
+  await write('/family');
+  await press(`off:${codeOf((await answers(2, 'команда'))[0])}`);
+  await answers(1, 'отключение');
+  console.log('ok   семейное приглашение, список, отключение кнопкой, команды');
 
   // Что бот может, если его взломают: только коды. Ни базы целиком, ни интернета, ни своих файлов.
   const sql = (query) => python(`import sys; sys.path.insert(0, "/app")
@@ -78,13 +82,17 @@ db.cursor().execute(${JSON.stringify(query)})`);
   check(python('import socket; socket.create_connection(("synapse", 8008), 3)').status > 0, 'боту доступен Synapse');
   console.log('ok   права бота: только коды и Telegram');
 
+  const dress = async () => (await state()).sent.filter((m) => m.method.startsWith('setMy')).map((m) => m.method).sort().join();
+  const once = 'setMyCommands,setMyDescription,setMyName,setMyShortDescription';
+  check(await dress() === once, `оформление: ${await dress()}`);
   compose('restart', 'invite-bot');
   await write('/start');
   await answers(1, 'после перезапуска');   // и ни одного повторного сообщения о новом человеке
+  check(await dress() === once, 'оформление выставлено заново');
   const log = compose('logs', '--no-log-prefix', 'invite-bot');
   check(log.includes('бот запущен') && !log.includes('test-token') && !/\d{4}-\d{4}-\d{4}-\d{4}/.test(log) && !log.includes(tag), `в журнале лишнее:\n${log}`);
   check(!(await state()).refused.length, 'бот просился не в Telegram');
-  console.log('ok   после перезапуска не повторяется, в журнале нет токена, кодов и имён');
+  console.log('ok   оформление выставлено один раз, после перезапуска ничего не повторяется, в журнале нет токена, кодов и имён');
 } catch (error) {
   console.error('FAIL', error.message);
   console.error(compose('logs', '--tail', '20', 'invite-bot', 'telegram'));

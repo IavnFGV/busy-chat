@@ -1,28 +1,4 @@
 {
-  "auth|mobile_create_account_title": {
-    "ru": "Новая учётная запись",
-    "en": "New account"
-  },
-  "auth|registration_username_validation": {
-    "ru": "Только маленькие латинские буквы, цифры, точка, дефис и _. Потом имя не изменить",
-    "en": "Only lowercase Latin letters, numbers, dots, dashes and _. It cannot be changed later"
-  },
-  "auth|uia|registration_token_prompt": {
-    "ru": "Введите код из приглашения вместе с дефисами.",
-    "en": "Enter the code from your invitation, including the dashes."
-  },
-  "auth|uia|registration_token_label": {
-    "ru": "Код из приглашения",
-    "en": "Invitation code"
-  },
-  "auth|registration_successful": {
-    "ru": "Готово! Теперь откройте приложение Element X и войдите с этим именем и паролем",
-    "en": "Done! Now open the Element X app and sign in with this username and password"
-  },
-  "auth|server_picker_title_registration": {
-    "ru": "Ваш чат",
-    "en": "Your chat"
-  },
   "action|not_now": {
     "ru": "Не сейчас"
   },

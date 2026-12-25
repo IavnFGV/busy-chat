@@ -35,6 +35,10 @@ form_secret: "${FORM_SECRET}"
 # Закрытый сервер: регистрация только с кодом от владельца (scripts/invite.sh), чужие серверы не подключаются.
 enable_registration: true
 registration_requires_token: true
+# Страница приглашения на компьютере сразу впускает в чат: просит пропуск на один вход, подтверждая паролем.
+login_via_existing_session: {enabled: true, require_ui_auth: true, token_timeout: 1m}
+# Страница приглашения спрашивает, действует ли код. Общий предел для семьи – в router, этот не должен мешать раньше.
+rc_registration_token_validity: {per_second: 1, burst_count: 50}
 # Новые аккаунты с одного адреса: вся семья подряд за одним роутером. Неверные коды Synapse здесь не считает,
 # их ограничивает router (config/router/default.conf).
 rc_registration: {per_second: 0.1, burst_count: 10}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Приглашение – Незабудка</title>
+<!-- Это видит мессенджер в предпросмотре. Код лежит после «#», на сервер он не уходит, и предпросмотр ссылку не расходует. -->
+<meta property="og:title" content="Приглашение в «Незабудку»">
+<meta property="og:description" content="Семейный чат. Откройте ссылку, чтобы создать себе аккаунт">
+<meta property="og:image" content="https://ORIGIN/vector-icons/512.png">
+<link rel="icon" href="/vector-icons/24.png">
+<link rel="stylesheet" href="/brand/brand.css">
+<link rel="stylesheet" href="invite.css">
+<script src="/brand/brand.js" defer></script>
+<script src="invite.js" defer></script>
+</head>
+<body>
+<main>
+  <div class="logo"><img src="/brand/logo.svg" alt="Незабудка"></div>
+  <noscript><p>Незабудке нужен JavaScript: включите его в браузере.</p></noscript>
+
+  <section id="wait"><p role="status">Проверяю приглашение…</p></section>
+
+  <section id="join" hidden>
+    <h1 tabindex="-1">Добро пожаловать</h1>
+    <p>Это семейный чат «Незабудка». Придумайте себе имя для входа и пароль.</p>
+    <form novalidate method="post">
+      <label for="shown">Как вас зовут</label>
+      <input id="shown" name="shown" autocomplete="name" maxlength="60" aria-describedby="shown-help">
+      <p class="help" id="shown-help">Так вас увидят в чате. Можно не заполнять.</p>
+
+      <label for="username">Имя для входа</label>
+      <input id="username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+        maxlength="40" required aria-describedby="username-help username-note">
+      <p class="help" id="username-help">Маленькие латинские буквы, цифры, точка, дефис и _. Например, maria. Потом не изменить.</p>
+      <p class="note" id="username-note" role="alert"></p>
+
+      <label for="password">Пароль</label>
+      <div class="reveal">
+        <input id="password" name="password" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off"
+          spellcheck="false" maxlength="200" required aria-describedby="password-help password-note">
+        <button type="button" id="reveal" aria-pressed="false" aria-controls="password">Показать</button>
+      </div>
+      <p class="help" id="password-help">Не короче 10 знаков, проще всего три-четыре слова подряд. Запишите: восстановить его по почте нельзя.</p>
+      <p class="note" id="password-note" role="alert"></p>
+
+      <button class="main" id="create">Создать аккаунт</button>
+      <p class="note" id="form-note" role="alert"></p>
+    </form>
+    <p class="help" id="until"></p>
+  </section>
+
+  <section id="phone" hidden>
+    <h1 tabindex="-1">Готово</h1>
+    <p>Аккаунт создан. Осталось войти в приложении:</p>
+    <ol>
+      <li>Установите <strong>Element X</strong>:
+        <a data-store="android" href="https://play.google.com/store/apps/details?id=io.element.android.x">Google Play</a>
+        <a data-store="ios" href="https://apps.apple.com/app/element-x-secure-chat-call/id1631335820">App Store</a></li>
+      <li>Откройте его и нажмите «Войти», не «Создать аккаунт».</li>
+      <li>Введите сервер:
+        <span class="copy"><code id="server"></code> <button type="button" id="copy">Скопировать</button></span></li>
+      <li id="who">Войдите с именем и паролем, которые вы придумали.</li>
+      <li>Сохраните ключ восстановления, когда приложение его предложит. Без него старые сообщения можно потерять.</li>
+    </ol>
+  </section>
+
+  <section id="busy" hidden>
+    <h1 tabindex="-1">Готово</h1>
+    <p>Аккаунт создан. В этом браузере уже открыт чат под другим именем, поэтому войдите сами:
+      в другом браузере или здесь, когда выйдете.</p>
+    <p><a class="main" href="/">Открыть чат</a></p>
+  </section>
+
+  <section id="desk" hidden>
+    <h1 tabindex="-1">Готово</h1>
+    <p role="status">Открываю чат…</p>
+  </section>
+
+  <section id="over" hidden>
+    <h1 tabindex="-1"></h1>
+    <p id="reason"></p>
+    <p><button type="button" class="main" id="again" hidden>Попробовать ещё раз</button></p>
+    <p class="help">Уже есть аккаунт? <a href="/#/login">Войти</a></p>
+  </section>
+</main>
+</body>
+</html>
