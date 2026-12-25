@@ -26,7 +26,7 @@
 <main>
   <header>
     <Flower />
-    <div><h1>Незабудка</h1><p class="note">Управление чатом</p></div>
+    <div><h1>Forget-me-not</h1><p class="note">Управление чатом</p></div>
   </header>
   {#if trouble}
     <Trouble kind={trouble} retry={enter} />
