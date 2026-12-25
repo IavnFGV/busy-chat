@@ -14,11 +14,19 @@ import invites
 
 CONFIG = json.loads(pathlib.Path("/config/bot.json").read_text())
 OWNER = int(CONFIG["owner"])
-ONE, FAMILY, LIST = "Добавить человека", "Приглашение на семью", "Действующие коды"
+ONE, FAMILY, LIST = "Добавить человека", "Приглашение на семью", "Действующие ссылки"
 KEYBOARD = {"keyboard": [[{"text": ONE}], [{"text": FAMILY}, {"text": LIST}]], "resize_keyboard": True}
-HELP = (f"«{ONE}» – приглашение для одного. «{FAMILY}» – одно на {invites.PEOPLE} человек. "
-        "Бот пришлёт сообщение, его надо переслать.\n"
-        "Когда по коду кто-то зарегистрируется, бот напишет, какое имя он выбрал.")
+HELP = (f"«{ONE}» – ссылка {invites.scope(invites.PEOPLE)}, действует {invites.term(invites.DAYS)}.\n"
+        f"«{FAMILY}» – {invites.scope(invites.FAMILY)}, {invites.term(invites.FAMILY_DAYS)}.\n"
+        "Перешлите сообщение со ссылкой. Когда по ней создадут аккаунт, я напишу, какое имя выбрали.")
+# Как бот выглядит в Телеграме: что спросить, чем поставить, что должно быть. Картинку ставит человек: docs/operations.md.
+PROFILE = [
+    ("Name", {"name": "Незабудка: приглашения"}),
+    ("ShortDescription", {"short_description": "Приглашает родных в семейный чат «Незабудка»."}),
+    ("Description", {"description": "Присылаю ссылки-приглашения в семейный чат «Незабудка». Отвечаю только владельцу."}),
+    ("Commands", {"commands": [{"command": "add", "description": ONE}, {"command": "family", "description": FAMILY},
+                               {"command": "list", "description": LIST}]}),
+]
 
 
 def log(message):
@@ -43,21 +51,34 @@ def database():
 
 
 def off_button(code):
-    return {"inline_keyboard": [[{"text": f"Отключить {code}", "callback_data": f"off:{code}"}]]}
+    return {"inline_keyboard": [[{"text": "Отключить", "callback_data": f"off:{code}"}]]}
 
 
-def invite(db, people):
-    code, last = invites.create(db, people)
-    say(invites.text(CONFIG["address"], code, last))   # отдельно, чтобы переслать без лишнего
-    say(f"Перешлите сообщение выше. Людей: {people}, код действует по {last}.", off_button(code))
+def link_name(code):
+    return f"Ссылка …{code[-4:]}"
+
+
+def invite(db, people, days):
+    code, end = invites.create(db, people, days)
+    say(invites.text(CONFIG["address"], code, end, people, days))   # отдельно, чтобы переслать без лишнего
+    say(f"Перешлите сообщение выше. {link_name(code)} {invites.scope(people)}, действует {invites.term(days)}.", off_button(code))
+
+
+def profile():
+    """Меняет только то, что отличается: на частую смену имени Telegram отвечает отказом."""
+    for what, wanted in PROFILE:
+        now = telegram(f"getMy{what}")
+        if (now if what == "Commands" else {key: now.get(key) for key in wanted}) != (wanted["commands"] if what == "Commands" else wanted):
+            telegram(f"setMy{what}", **wanted)
 
 
 def active(db):
     rows = [row for row in invites.codes(db) if row[4] not in ("закрыт", "использован")]
     if not rows:
-        say("Действующих кодов нет.")
+        say("Действующих ссылок нет.")
     for code, done, people, last, state in rows[:20]:
-        say(f"{code}\nИспользован: {done} из {people}, {last}, {state}.", off_button(code))
+        busy = "" if state == "действует" else f" Сейчас {state}."
+        say(f"{link_name(code)}: вошли {done} из {people}, {last}.{busy}", off_button(code))
 
 
 def handle(db, update):
@@ -70,14 +91,14 @@ def handle(db, update):
         code = invites.normal((query.get("data") or "").removeprefix("off:"))
         done = bool(code) and invites.close(db, code)
         telegram("answerCallbackQuery", callback_query_id=query["id"])
-        say(f"Код {code} закрыт. Кто уже зарегистрировался, остаётся в чате." if done else "Такого кода нет.")
+        say(f"{link_name(code)} отключена. Кто уже создал аккаунт, остаётся в чате." if done else "Такой ссылки нет.")
         return
     text = (message.get("text") or "").strip().lower().lstrip("/")
-    if "семь" in text or "семей" in text:
-        invite(db, invites.PEOPLE)
+    if "семь" in text or "семей" in text or text.startswith("family"):
+        invite(db, invites.FAMILY, invites.FAMILY_DAYS)
     elif text.startswith(("добав", "add")):
-        invite(db, 1)
-    elif text.startswith(("спис", "код", "list", LIST.lower())):
+        invite(db, invites.PEOPLE, invites.DAYS)
+    elif text.startswith(("спис", "код", "ссыл", "list", LIST.lower())):
         active(db)
     else:
         say(HELP)
@@ -92,7 +113,7 @@ def report(db):
     counts = {row[0]: row for row in invites.codes(db)} if fresh else {}
     for code, user in fresh:
         _, done, people, *_ = counts.get(code, (code, "?", "?"))
-        say(f"По приглашению зарегистрировались. Имя: {user[1:].split(':')[0]}\nКод {code}, использован: {done} из {people}.")
+        say(f"В чате новый человек. Имя для входа: {user[1:].split(':')[0]}\n{link_name(code)}: вошли {done} из {people}.")
         with db, db.cursor() as cur:
             cur.execute("INSERT INTO invite_bot.told VALUES (%s) ON CONFLICT DO NOTHING", (user,))
 
@@ -117,13 +138,15 @@ def with_database(action):
 
 
 def main():
-    offset, alive = None, pathlib.Path("/tmp/alive")
+    offset, alive, dressed = None, pathlib.Path("/tmp/alive"), 0
     log("бот запущен")
     while True:
         alive.touch()   # проверка здоровья смотрит только на то, что цикл идёт: сбой Telegram не должен ломать выпуск
         updates = []
         ok = attempt("Telegram", lambda: updates.extend(telegram(
             "getUpdates", timeout=20, offset=offset, allowed_updates=["message", "callback_query"])))
+        if ok and time.time() > dressed:   # один раз после запуска, после отказа – через час
+            dressed = float("inf") if attempt("оформление", profile) else time.time() + 3600
         for update in updates:
             offset = update["update_id"] + 1
             if not attempt("запрос", lambda: with_database(lambda db: handle(db, update))):

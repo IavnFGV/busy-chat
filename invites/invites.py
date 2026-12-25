@@ -9,29 +9,31 @@ import hmac
 import re
 import secrets
 import sys
-from datetime import datetime, timedelta, timezone
+import time
 
-PEOPLE, DAYS = 5, 7
-TEXT = """Приглашаю в наш семейный чат «Незабудка».
+PEOPLE, DAYS = 1, 1          # обычное приглашение: один человек, ровно 24 часа
+FAMILY, FAMILY_DAYS = 5, 7   # на семью
+TEXT = """Приглашаю в «Незабудку», наш семейный чат. Откройте ссылку, придумайте имя и пароль:
+{link}
 
-1. Откройте в браузере: {address}/#/register
-2. Придумайте имя пользователя и пароль, запишите их.
-   Имя – маленькими латинскими буквами, например maria. Потом его не изменить.
-   А то, как вас видят в чате, можно менять когда угодно.
-3. Введите код вместе с дефисами: {code}
-
-На компьютере вы уже в чате. На телефоне осталось:
-4. Установите из магазина приложение Element X, нажмите «Войти».
-5. Введите сервер: {server}
-6. Войдите с именем и паролем из пункта 2.
-   «Создать аккаунт» в приложении не нажимайте: там это не сработает.
-
-Когда предложат сохранить ключ восстановления, сохраните его: без него старые сообщения можно потерять.
-Код действует по {last}."""
+Ссылка {people}, действует {term}."""
 
 
-def text(address, code, last):
-    return TEXT.format(address=address, server=address.removeprefix("https://"), code=code, last=last)
+def count(n, one, few, many):
+    return f"{n} {many if 11 <= n % 100 <= 14 else one if n % 10 == 1 else few if 2 <= n % 10 <= 4 else many}"
+
+
+def scope(people):
+    return "на " + count(people, "человека", "человека", "человек")
+
+
+def term(days):
+    return "сутки" if days == 1 else count(days, "день", "дня", "дней")
+
+
+def text(address, code, end, people, days):
+    """Код и срок стоят после «#»: эту часть адреса браузер на сервер не отправляет, и в журналы она не попадает."""
+    return TEXT.format(link=f"{address}/invite/#{code}-{end}", people=scope(people), term=term(days))
 
 
 def bot_password(postgres_password):
@@ -40,20 +42,19 @@ def bot_password(postgres_password):
 
 
 def normal(code):
-    """Код в том виде, в каком он лежит в базе, или None."""
-    digits = re.sub(r"[\s-]", "", code)
+    """Код в том виде, в каком он лежит в базе, или None. Понимает и ссылку целиком."""
+    digits = re.sub(r"[\s-]", "", re.sub(r"^.*#((?:\d{4}-){3}\d{4})-\d+$", r"\1", code.strip()))
     return "-".join(re.findall("....", digits)) if re.fullmatch(r"[0-9]{16}", digits) else None
 
 
 def create(db, people=PEOPLE, days=DAYS):
     # 16 случайных цифр – 53 бита. Только цифры: их не спутать, и не важны раскладка и заглавные буквы.
     code = "-".join(f"{secrets.randbelow(10 ** 4):04}" for _ in range(4))
-    last = datetime.now(timezone.utc).date() + timedelta(days=days)
-    end = datetime(last.year, last.month, last.day, tzinfo=timezone.utc) + timedelta(days=1)
+    end = int(time.time()) + days * 24 * 3600
     with db, db.cursor() as cur:
         cur.execute("INSERT INTO registration_tokens (token, uses_allowed, pending, completed, expiry_time) "
-                    "VALUES (%s, %s, 0, 0, %s)", (code, people, int(end.timestamp()) * 1000))
-    return code, f"{last:%d.%m.%Y}"
+                    "VALUES (%s, %s, 0, 0, %s)", (code, people, end * 1000))
+    return code, end
 
 
 def close(db, code):
@@ -65,17 +66,26 @@ def close(db, code):
         return cur.rowcount == 1
 
 
+def left(hours):
+    """Остаток, а не дата: ему не нужен часовой пояс. Точное время в своём поясе человек видит на странице приглашения."""
+    if hours is None:
+        return "без срока"
+    if hours <= 0:
+        return "срок вышел"
+    return ("осталось меньше часа" if hours < 1 else f"осталось {round(hours)} ч" if hours < 48
+            else f"осталось {count(round(hours / 24), 'день', 'дня', 'дней')}")
+
+
 def codes(db):
-    """[(код, сколько вошло, на сколько человек, последний день, состояние)], сначала новые."""
-    now, out = datetime.now(timezone.utc).timestamp() * 1000, []
+    """[(код, сколько вошло, на сколько человек, сколько осталось, состояние)], сначала новые."""
+    now, out = time.time() * 1000, []
     with db, db.cursor() as cur:
         cur.execute("SELECT token, completed, pending, uses_allowed, expiry_time FROM registration_tokens "
                     "ORDER BY expiry_time DESC NULLS FIRST, token")
         for code, done, pending, people, end in cur.fetchall():
             state = ("закрыт" if end and end < now else "использован" if people and done >= people
                      else "занят: кто-то регистрируется" if people and done + pending >= people else "действует")
-            last = f"по {datetime.fromtimestamp(end / 1000 - 1, timezone.utc):%d.%m.%Y}" if end else "без срока"
-            out.append((code, done, people or "∞", last, state))
+            out.append((code, done, people or "∞", left(end and (end - now) / 3600000), state))
     return out
 
 
@@ -111,15 +121,15 @@ def setup(db, password):
 def cli(args):
     import psycopg2
     import yaml
-    usage = ("scripts/invite.sh [людей] [дней]   новый код, по умолчанию 5 человек и 7 дней\n"
-             "scripts/invite.sh list             все коды: сколько использовано и до какого числа\n"
-             "scripts/invite.sh off <код>        закрыть код")
+    usage = ("scripts/invite.sh [людей] [дней]   новая ссылка, по умолчанию на 1 человека и сутки\n"
+             "scripts/invite.sh list             все коды: сколько вошло и сколько осталось\n"
+             "scripts/invite.sh off <код>        закрыть код или ссылку")
     config = yaml.safe_load(open("/config/homeserver.yaml"))
     base = config["database"]["args"]
     db = psycopg2.connect(host=base["host"], user=base["user"], password=base["password"], dbname=base["dbname"])
     if args == ["list"]:
         rows = codes(db)
-        print("Код | Использован | Срок | Состояние" if rows else "Кодов нет.")
+        print("Код | Вошли | Срок | Состояние" if rows else "Кодов нет.")
         for code, done, people, last, state in rows:
             print(f"{code} | {done} из {people} | {last} | {state}")
     elif args == ["setup-bot"]:
@@ -133,10 +143,9 @@ def cli(args):
         print(f"Код {code} закрыт. Кто уже зарегистрировался, остаётся в чате.")
     elif len(args) <= 2 and all(re.fullmatch(r"[1-9][0-9]{0,2}", a) for a in args):
         people, days = [int(a) for a in args] + [PEOPLE, DAYS][len(args):]
-        code, last = create(db, people, days)
-        print(f"Код готов, людей: {people}, действует по {last}. Закрыть раньше: scripts/invite.sh off {code}\n"
-              f"Отправьте родным всё, что ниже черты.\n{'-' * 40}")
-        print(text(config["public_baseurl"].rstrip("/"), code, last))
+        code, end = create(db, people, days)
+        print(f"Закрыть раньше: scripts/invite.sh off {code}\nОтправьте всё, что ниже черты.\n{'-' * 40}")
+        print(text(config["public_baseurl"].rstrip("/"), code, end, people, days))
     else:
         sys.exit(usage)
 

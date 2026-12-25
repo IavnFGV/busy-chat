@@ -12,6 +12,7 @@ TOKEN = "123456:test-token"
 TLS = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 TLS.load_cert_chain("/tls/tls-telegram.crt", "/tls/tls-telegram.key")
 updates, sent, refused, news = [], [], [], threading.Condition()
+profile = {}   # что бот о себе записал
 confirmed = [0]   # как настоящий Telegram: подтверждённое (offset) второй раз не отдаёт, даже после перезапуска бота
 
 
@@ -56,6 +57,11 @@ class Proxy(Handler):
         if not self.path.startswith(f"/bot{TOKEN}/"):
             return self.reply({"ok": False}, 401)
         method, body = self.path.rsplit("/", 1)[1], self.body()
+        if method.startswith("getMy"):   # getMyName → {"name": …}, getMyCommands → список
+            what = method.removeprefix("getMy")
+            return self.reply({"ok": True, "result": profile.get(what, [] if what == "Commands" else {})})
+        if method.startswith("setMy"):
+            profile[method.removeprefix("setMy")] = body.get("commands", body)
         if method != "getUpdates":
             sent.append({"method": method, **body})
             return self.reply({"ok": True, "result": True})
