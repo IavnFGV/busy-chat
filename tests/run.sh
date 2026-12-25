@@ -80,7 +80,7 @@ python3 tests/api.py say "${WORK}/state.json" "только в изменени�
 sleep 1; backup
 sleep 1; KEEP_COUNT=1 backup   # старые копии уходят, нужный им полный снимок остаётся
 ls -l "${WORK}/sync/backups"
-docker compose exec -T admin-bot cat /config/backup.json | grep -Eq '"time": [0-9]{10}, "bytes": [1-9]' || { echo "Бот не знает о копии" >&2; exit 1; }
+grep -Eq '"time": [0-9]{10}, "bytes": [1-9]' <<< "$(docker compose exec -T admin-bot cat /config/backup.json)" || { echo "Бот не знает о копии" >&2; exit 1; }
 full="$(find "${WORK}/sync/backups" -name '*.full.zst' -printf '%s')"
 part="$(find "${WORK}/sync/backups" -name '*.from-*' -printf '%s')"
 [[ -n "${full}" && -n "${part}" && "${part}" -lt $((full / 2)) ]] || { echo "Копия изменений не меньше полной" >&2; exit 1; }
@@ -123,7 +123,7 @@ import api
 page = api.Api(bot.CONFIG, bot.with_database, print)
 assert len(page.people({})["people"]) >= 2 and page.password({"name": "pavel"})["password"]
 PY
-  docker compose exec -T router wget -qO- http://admin-bot:8080/api/health | grep -q true
+  grep -q true <<< "$(docker compose exec -T router wget -qO- http://admin-bot:8080/api/health)"
 )
 echo "ok   бот и страничка работают на восстановленной базе"
 step "Всё прошло"

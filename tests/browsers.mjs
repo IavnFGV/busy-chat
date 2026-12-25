@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 import * as playwright from 'playwright';
 import { launch } from './launch.mjs';
 
-const which = process.argv[2], BASE = 'https://chat.test:8443', SHOTS = 'tests/results', tag = Date.now().toString(36);
+const which = process.argv[2], BASE = 'https://chat.test:8443', SHOTS = 'tests/results', tag = `${Date.now().toString(36)}-${which}`;   // браузеры идут рядом, имена разные
 mkdirSync(SHOTS, { recursive: true });
 const check = (ok, text) => { if (!ok) throw new Error(text); };
 const { browser, away } = await launch(which);
