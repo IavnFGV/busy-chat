@@ -19,7 +19,7 @@ plugged into [infra-vps](https://github.com/IavnFGV/infra-vps).
 | --- | --- |
 | Synapse, PostgreSQL | Server and database |
 | LiveKit, lk-jwt-service | Calls: video forwarding and room access |
-| admin-bot | Administration through Telegram: invitations so far, optional |
+| admin-bot | Administration through Telegram: invitations, people, health. Optional |
 | Element Web | Chat in the browser, in [our own design](docs/branding.md) (in Russian) |
 | router (nginx) | One entrance for all parts |
 
@@ -43,7 +43,10 @@ The bot answers only the owner. How to turn it on: [docs/operations.md](docs/ope
 Or tap "Управление" (Manage) next to the message field: a page opens with one big button. From there you can send, copy or
 turn off the link. The page is in Russian.
 
-![Admin bot page in Russian: the invite button, and next to it a ready link](docs/images/admin-page.png)
+The same page has **"Люди в чате"** (people): who signed in and when, disconnect a lost phone, set a new password, close an
+account. And **"Всё ли работает"** (health): messages, calls, disk space, the last backup.
+
+![Admin bot page in Russian: three sections, a person with their devices, the state of the chat](docs/images/admin-page.png)
 
 **On the server**, in `/opt/dockge/stacks/busy-chat`:
 
@@ -71,6 +74,7 @@ npm ci && npx playwright install --with-deps chromium-headless-shell
 tests/run.sh
 ```
 Starts a separate chat, checks the design, the invitation link and the bot (with a fake Telegram), signs in, sends a file, makes a call between two browsers, backs up and restores.
+`BROWSERS=1 tests/run.sh` checks the chat in Firefox and WebKit; it needs `npx playwright install --with-deps firefox webkit`.
 
 ## What the server talks to
 - Notifications: through Element's service, then Google or Apple. They carry no message text.

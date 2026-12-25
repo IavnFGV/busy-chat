@@ -1,8 +1,9 @@
 // Два браузера входят в веб-версию, обмениваются зашифрованным сообщением и созваниваются.
-// Камеры и микрофоны поддельные, остальное настоящее: Element Web, пропуск, LiveKit, WebRTC.
+// SECOND=firefox – второй сидит в Firefox. Камеры и микрофоны поддельные, остальное настоящее: Element Web, пропуск, LiveKit, WebRTC.
 import { execFileSync } from 'node:child_process';
 import { chromium, request } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { launch } from './launch.mjs';
 
 const BASE = 'https://chat.test:8443';
 const SHOTS = 'tests/results';
@@ -11,6 +12,7 @@ const browser = await chromium.launch({ args: [
   '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
   '--host-resolver-rules=MAP chat.test 127.0.0.1', '--ignore-certificate-errors',
 ] });
+const second = process.env.SECOND ? (await launch(process.env.SECOND, { calls: true })).browser : browser;
 const pages = {};
 // Каждый раз новые люди: у прежних уже есть ключи шифрования, и вход просит их подтвердить.
 const tag = Date.now().toString(36);
@@ -37,10 +39,10 @@ async function prepare() {
   return room_id;
 }
 
-async function enter(user, room) {
-  const context = await browser.newContext({
+async function enter(user, room, where = browser) {
+  const context = await where.newContext({
     ignoreHTTPSErrors: true, locale: 'en-US', viewport: { width: 1280, height: 800 },
-    permissions: ['camera', 'microphone'],
+    ...(where.browserType().name() === 'chromium' && { permissions: ['camera', 'microphone'] }),
   });
   // Запоминаем соединения WebRTC, чтобы потом спросить, идёт ли видео.
   await context.addInitScript(() => {
@@ -87,7 +89,7 @@ async function received(page) {
 
 try {
   const room = await prepare();
-  const [pavel, maria] = await Promise.all([enter(PAVEL, room), enter(MARIA, room)]);
+  const [pavel, maria] = await Promise.all([enter(PAVEL, room), enter(MARIA, room, second)]);
   console.log('ok   оба вошли в веб-версию и открыли чат');
 
   const text = `проверка ${Date.now()}`;
@@ -111,7 +113,7 @@ try {
   if (!(a.frames > 30 && b.frames > 30 && a.audio > 0 && b.audio > 0)) {
     throw new Error(`видео или звук не идут: pavel ${JSON.stringify(a)}, maria ${JSON.stringify(b)}`);
   }
-  console.log(`ok   видео и звук идут в обе стороны (кадров ${a.frames} и ${b.frames})`);
+  console.log(`ok   видео и звук идут в обе стороны (кадров ${a.frames} и ${b.frames}; ${browser.browserType().name()} и ${second.browserType().name()})`);
 } catch (error) {
   console.error('FAIL', error.message);
   process.exitCode = 1;
@@ -128,4 +130,5 @@ try {
     }
   }
   await browser.close();
+  await second.close();
 }

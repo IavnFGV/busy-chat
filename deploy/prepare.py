@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "admin"))
-from invites import bot_password  # noqa: E402
+from invites import accounts_key, bot_password  # noqa: E402
 
 SERVER_NAME = "forget-me-not"  # часть каждого аккаунта: менять нельзя
 SECRETS = ["postgres_password", "registration_shared_secret", "macaroon_secret_key",
@@ -129,7 +129,7 @@ def main():
     (data / "backups").mkdir(exist_ok=True)
     values = {n.upper(): sec[n].strip() for n in SECRETS}
     brand = ROOT / "brand/public"   # готовые файлы бренда, их создаёт brand/gen.mjs
-    values.update(SERVER_NAME=SERVER_NAME, PUBLIC_HOST=host, PUBLIC_IP=ip,
+    values.update(SERVER_NAME=SERVER_NAME, PUBLIC_HOST=host, PUBLIC_IP=ip, ACCOUNTS_KEY=accounts_key(sec["postgres_password"]),
                   CUSTOM_THEMES=(brand / "themes.json").read_text().strip())
 
     cfg = data / "config"
@@ -155,7 +155,8 @@ def main():
     bot, reason = bot_settings()
     files["admin-bot/bot.json"] = json.dumps(
         {"token": bot[0], "owner": bot[1], "address": f"https://{host}", "page": f"https://{admin_host}/",
-         "db_password": bot_password(sec["postgres_password"])} if bot else {})
+         "db_password": bot_password(sec["postgres_password"]), "accounts_key": accounts_key(sec["postgres_password"]),
+         "server": SERVER_NAME} if bot else {})
     # Эти контейнеры читают не от uid 1000. Снаружи файлы закрывает сам каталог config (0700).
     public = ("web/", "router/", "postgres/")
     cfg.mkdir(exist_ok=True)
@@ -166,7 +167,7 @@ def main():
     digest = hashlib.sha256()
     for target in sorted(files):
         digest.update(target.encode() + b"\0" + files[target].encode() + b"\0")
-    for path in [ROOT / "config/router/default.conf", *sorted(ROOT.glob("admin/*.py")),
+    for path in [ROOT / "config/router/default.conf", *sorted(ROOT.glob("admin/*.py")), *sorted(ROOT.glob("synapse/*.py")),
                  *sorted(p for folder in (ROOT / "admin/page/dist", brand) for p in folder.rglob("*") if p.is_file())]:
         digest.update(str(path.relative_to(ROOT)).encode() + b"\0" + path.read_bytes() + b"\0")
     env = ROOT / ".env"

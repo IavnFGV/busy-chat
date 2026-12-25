@@ -2,6 +2,7 @@
 # Поднимает чат целиком в отдельном проекте compose и проверяет его. Рабочий стек не трогает.
 #   tests/run.sh           всё: вход, файлы, бренд, админ-бот и его страничка, приглашение, звонок двух браузеров, копия, восстановление
 #   KEEP=1 tests/run.sh    не убирать стенд
+#   BROWSERS=1 tests/run.sh   вместо всего: чат в Firefox и WebKit, звонок Chromium с Firefox
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export COMPOSE_PROJECT_NAME=busy-chat-test EDGE_NETWORK=busy-chat-test-edge
@@ -37,10 +38,23 @@ docker network create "${EDGE_NETWORK}" >/dev/null
 docker network create --internal "${EGRESS_NETWORK}" >/dev/null
 tls
 python3 deploy/prepare.py
-docker compose up -d --wait --wait-timeout 180 --quiet-pull
+# Порядок как в deploy/deploy.sh.
+docker compose up -d --wait --wait-timeout 180 --quiet-pull synapse
 scripts/invite.sh setup-bot
+docker compose up -d --wait --wait-timeout 180 --quiet-pull
 scripts/add-user.sh pavel test-pass-pavel >/dev/null
 scripts/add-user.sh maria test-pass-maria >/dev/null
+
+if [[ -n "${BROWSERS:-}" ]]; then
+  step "Firefox и WebKit"
+  wait "${quick}"
+  node tests/browsers.mjs webkit > "${WORK}/webkit.log" 2>&1 & webkit=$!
+  node tests/browsers.mjs firefox || { wait "${webkit}" || true; cat "${WORK}/webkit.log"; exit 1; }
+  wait "${webkit}" || { cat "${WORK}/webkit.log"; exit 1; }
+  cat "${WORK}/webkit.log"
+  step "Звонок Chromium с Firefox"; SECOND=firefox node tests/call.mjs
+  exit 0
+fi
 
 step "Сервер, файлы, пропуск в звонок"
 python3 tests/api.py before "${WORK}/state.json"
@@ -50,8 +64,13 @@ node tests/page.mjs > "${WORK}/page.log" 2>&1 & page=$!   # друг другу 
 node tests/brand.mjs || { wait "${page}" || true; cat "${WORK}/page.log"; exit 1; }
 wait "${page}" || { cat "${WORK}/page.log"; exit 1; }
 cat "${WORK}/page.log"
+node tests/page.mjs off
 step "Админ-бот"; node tests/bot.mjs
-step "Приглашение по коду"; node tests/invite.mjs
+step "Приглашение по коду; люди, состояние и замерший LiveKit"
+node tests/people.mjs > "${WORK}/people.log" 2>&1 & people=$!
+node tests/invite.mjs || { wait "${people}" || true; cat "${WORK}/people.log"; exit 1; }
+wait "${people}" || { cat "${WORK}/people.log"; exit 1; }
+cat "${WORK}/people.log"
 if [[ -z "${SKIP_CALL:-}" ]]; then step "Звонок двух браузеров"; node tests/call.mjs; fi
 
 step "Копия"
@@ -62,6 +81,7 @@ python3 tests/api.py say "${WORK}/state.json" "только в изменени�
 sleep 1; backup
 sleep 1; KEEP_COUNT=1 backup   # старые копии уходят, нужный им полный снимок остаётся
 ls -l "${WORK}/sync/backups"
+grep -Eq '"time": [0-9]{10}, "bytes": [1-9]' <<< "$(docker compose exec -T admin-bot cat /config/backup.json)" || { echo "Бот не знает о копии" >&2; exit 1; }
 full="$(find "${WORK}/sync/backups" -name '*.full.zst' -printf '%s')"
 part="$(find "${WORK}/sync/backups" -name '*.from-*' -printf '%s')"
 [[ -n "${full}" && -n "${part}" && "${part}" -lt $((full / 2)) ]] || { echo "Копия изменений не меньше полной" >&2; exit 1; }
@@ -100,8 +120,11 @@ def used(db):
         cur.execute("SELECT count(*) FROM admin_bot.used()")
         cur.execute("INSERT INTO admin_bot.told VALUES ('@move:test')")
 bot.with_database(used)
+import api
+page = api.Api(bot.CONFIG, bot.with_database, print)
+assert len(page.people({})["people"]) >= 2 and page.password({"name": "pavel"})["password"]
 PY
-  docker compose exec -T router wget -qO- http://admin-bot:8080/api/health | grep -q true
+  grep -q true <<< "$(docker compose exec -T router wget -qO- http://admin-bot:8080/api/health)"
 )
 echo "ok   бот и страничка работают на восстановленной базе"
 step "Всё прошло"

@@ -22,7 +22,7 @@ jobs:
       - name: Скрипты без ошибок
         run: |
           shellcheck deploy/*.sh scripts/*.sh tests/*.sh infra/scheduled-tasks/*.sh
-          python3 -m py_compile deploy/prepare.py admin/*.py tests/*.py
+          python3 -m py_compile deploy/prepare.py admin/*.py synapse/*.py tests/*.py
           python3 tests/page_api.py
           tests/register-admin.sh
 
@@ -57,8 +57,24 @@ jobs:
         uses: actions/upload-artifact@v7
         with: {name: call, path: tests/results}
 
+  # Тот же чат в Firefox и в движке Safari.
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24}
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium-headless-shell firefox webkit
+      - run: BROWSERS=1 tests/run.sh
+      - name: Снимки, если не вышло
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with: {name: browsers, path: tests/results}
+
   deploy:
-    needs: [scripts, page, stack]
+    needs: [scripts, page, stack, browsers]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20

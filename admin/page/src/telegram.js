@@ -33,10 +33,16 @@ export function dress() {
 export function backButton(back) {
   const button = app()?.isVersionAtLeast?.('6.1') && app().BackButton;
   if (!button) return () => {};
-  button.onClick(back);
+  // Экран внутри раздела кладёт своё «Назад» поверх: срабатывает только верхнее.
+  if (!backs.length) button.onClick(top);
+  backs.push(back);
   button.show();
-  return () => { button.offClick(back); button.hide(); };
+  return () => {
+    backs.splice(backs.lastIndexOf(back), 1);
+    if (!backs.length) { button.offClick(top); button.hide(); }
+  };
 }
+const backs = [], top = () => backs.at(-1)?.();
 
 // В ссылке есть «#», поэтому она кодируется целиком.
 export const share = (link, text) =>

@@ -51,6 +51,11 @@ def bot_password(postgres_password):
     return hmac.new(postgres_password.strip().encode(), b"admin-bot", hashlib.sha256).hexdigest()
 
 
+def accounts_key(postgres_password):
+    """Ключ к трём действиям с аккаунтами: synapse/family_accounts.py."""
+    return hmac.new(postgres_password.strip().encode(), b"accounts", hashlib.sha256).hexdigest()
+
+
 def normal(code):
     """Код в том виде, в каком он лежит в базе, или None. Понимает и ссылку целиком."""
     digits = re.sub(r"[\s-]", "", re.sub(r"^.*#((?:\d{4}-){3}\d{4})-\d+$", r"\1", code.strip()))
@@ -112,6 +117,16 @@ CREATE OR REPLACE FUNCTION admin_bot.used() RETURNS TABLE (code text, user_id te
     FROM (SELECT serverdict::jsonb AS d FROM public.ui_auth_sessions) s
     WHERE s.d ? 'm.login.registration_token' AND s.d ? 'registered_user_id' $$;
 REVOKE ALL ON FUNCTION admin_bot.used() FROM PUBLIC;
+-- Люди и их устройства. Только то, что показывает страничка: ни паролей, ни адресов, ни ключей.
+CREATE OR REPLACE FUNCTION admin_bot.people() RETURNS TABLE (user_id text, shown text, created bigint, devices jsonb)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT u.name, p.displayname, u.creation_ts,
+      (SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.device_id, 'name', d.display_name, 'seen', d.last_seen / 1000)
+         ORDER BY d.last_seen DESC NULLS LAST, d.device_id), '[]') FROM public.devices d WHERE d.user_id = u.name AND NOT d.hidden)
+    FROM public.users u LEFT JOIN public.profiles p ON p.full_user_id = u.name
+    WHERE u.deactivated = 0 AND u.is_guest = 0 AND u.appservice_id IS NULL AND u.user_type IS NULL ORDER BY u.creation_ts, u.name $$;
+REVOKE ALL ON FUNCTION admin_bot.people() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION admin_bot.people() TO admin_bot;
 GRANT USAGE ON SCHEMA admin_bot TO admin_bot;
 GRANT EXECUTE ON FUNCTION admin_bot.used() TO admin_bot;
 GRANT SELECT, INSERT ON admin_bot.told TO admin_bot;
@@ -121,7 +136,7 @@ GRANT SELECT, INSERT, UPDATE (expiry_time) ON public.registration_tokens TO admi
 
 
 def setup(db, password):
-    """Роль бота: только коды и «кто вошёл». Повторный запуск безопасен, deploy/deploy.sh делает его каждый раз."""
+    """Роль бота: коды, «кто вошёл», люди и их устройства. Повторный запуск безопасен, deploy/deploy.sh делает его каждый раз."""
     with db, db.cursor() as cur:
         cur.execute("SELECT 1 FROM pg_roles WHERE rolname = 'admin_bot'")
         if not cur.fetchone():

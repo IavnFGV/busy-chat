@@ -10,12 +10,15 @@ sudo install -d -o "$(id -u)" -g "$(id -g)" -m 0755 /srv/drive-sync/services/bus
 python3 deploy/prepare.py
 docker network inspect edge >/dev/null 2>&1 || docker network create edge
 docker compose pull --quiet
-docker compose up -d --remove-orphans --wait --wait-timeout 240
 bot=""
 if [[ "$(docker compose config --services)" == *admin-bot* ]]; then
   bot=1
-  scripts/invite.sh setup-bot   # роль в базе; бот её дождётся
-else
+  # Сначала роль в базе, потом бот: иначе на новом месте он не сможет ответить на первые сообщения.
+  docker compose up -d --wait --wait-timeout 240 synapse
+  scripts/invite.sh setup-bot
+fi
+docker compose up -d --remove-orphans --wait --wait-timeout 240
+if [[ -z "${bot}" ]]; then
   docker compose --profile admin-bot stop admin-bot   # токен убрали: прежний контейнер сам не остановится
 fi
 # Стек уже отвечает в сети edge: nginx не примет настройку, пока имя не разрешается.

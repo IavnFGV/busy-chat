@@ -23,3 +23,8 @@ export const me = () => call('me');
 // key – номер попытки: повтор с тем же номером вернёт ту же ссылку, а не вторую.
 export const createInvite = (key) => call('invites', { key });
 export const closeInvite = (code) => call('invites/off', { code });
+export const people = () => call('people');
+export const newPassword = (name) => call('people/password', { name });
+export const dropDevice = (name, device) => call('people/device', { name, device });
+export const closeAccount = (name) => call('people/close', { name });
+export const state = () => call('state');

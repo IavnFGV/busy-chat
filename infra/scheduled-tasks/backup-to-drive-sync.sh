@@ -60,4 +60,10 @@ done
 for copy in "${copies[@]}"; do
   [[ "${keep}" == *" ${copy} "* ]] || rm -f "${STORE:?}/${copy}"
 done
+# Для раздела «Состояние» админ-бота: самих копий бот не видит, в них ключи и вся база.
+state="${DATA_DIR}/config/admin-bot/backup.json"
+if [[ -d "${state%/*}" ]]; then
+  printf '{"time": %s, "bytes": %s}\n' "$(date +%s)" "$(stat -c %s "${STORE}/${name}")" > "${state}.new"
+  mv "${state}.new" "${state}"
+fi
 log "backup ${name} $(stat -c %s "${STORE}/${name}") bytes of $(stat -c %s "${WORK}/new"), media $(du -sh "${SYNC_DIR}/media" | cut -f1)"
