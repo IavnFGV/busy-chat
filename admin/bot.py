@@ -26,8 +26,8 @@ HELP = (f"«{ONE}» – ссылка {invites.scope(invites.PEOPLE)}, дейст
 # Как бот выглядит в Телеграме: что спросить, чем поставить, что должно быть.
 PROFILE = [
     ("Name", {"name": "Forget-me-not Admin"}),
-    ("ShortDescription", {"short_description": "Управление семейным чатом «Незабудка»."}),
-    ("Description", {"description": "Помогаю управлять семейным чатом «Незабудка»: присылаю ссылки-приглашения. Отвечаю только владельцу."}),
+    ("ShortDescription", {"short_description": "Управление семейным чатом Forget-me-not."}),
+    ("Description", {"description": "Помогаю управлять семейным чатом Forget-me-not: присылаю ссылки-приглашения. Отвечаю только владельцу."}),
     ("Commands", {"commands": [{"command": "add", "description": ONE}, {"command": "family", "description": FAMILY},
                                {"command": "list", "description": LIST}]}),
 ]
