@@ -215,8 +215,12 @@ try {
   for (const path of ['/_matrix/client/v1/register/m.login.registration_token/validity?token=1', '/invite/check']) {
     check((await api.get(path)).status() === 429, `проверка кода не ограничена: ${path}`);
   }
+  // Раз в три секунды одна попытка освобождается, а страница может открываться дольше: подбор продолжается и в это время.
+  let guessing = true;
+  const guess = (async () => { while (guessing) { await api.get('/invite/check'); await new Promise((r) => setTimeout(r, 100)); } })();
   const slow = await open('slow', family.link);
-  await title(slow, 'Не получилось проверить ссылку');
+  await title(slow, 'Не получилось проверить ссылку').finally(() => { guessing = false; });
+  await guess;
   await slow.getByRole('button', { name: 'Попробовать ещё раз' }).waitFor();
   console.log('ok   подбор кода остановлен');
 } catch (error) {
