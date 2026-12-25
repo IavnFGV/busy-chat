@@ -13,6 +13,12 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule: {interval: monthly}
+  # Страничка админ-бота. CI такого PR попросит пересобрать dist: npm ci && npm run build в admin/page.
+  - package-ecosystem: npm
+    directory: /admin/page
+    schedule: {interval: monthly}
+    groups:
+      page: {patterns: ["*"]}
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}

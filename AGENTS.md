@@ -8,7 +8,7 @@
 - Решения автора: домен не покупаем (`nip.io`); копии на Google Drive без отдельного шифрования; Element X;
   имя – Незабудка, Busy Forget-me-not, герой – розовый лепесток (`docs/branding.md`); бренд ставим вторым этапом,
   тонким слоем, отдельно от кода Element.
-- Бренд веб-версии: правь `brand/gen.mjs`, запусти `node brand/gen.mjs` и коммить результат; `brand/public/` руками не трогать.
+- Бренд веб-версии: правь `brand/*.mjs`, запусти `node brand/gen.mjs` и коммить результат; `brand/public/` руками не трогать.
   `default_theme` не задавать: пропадёт тёмная тема по системе (`docs/branding.md`, раздел 4).
 - `SERVER_NAME` (`forget-me-not`) входит в каждый аккаунт, менять нельзя.
 - Секреты создаёт `deploy/prepare.py` на сервере один раз, в git их нет. Есть база, но нет секретов – он остановится, а
@@ -20,6 +20,10 @@
   идёт заголовком. На телефоне в браузере не входить: он завёл бы ключи, и Element X попросил бы подтвердить личность.
 - Админ-бот Незабудки (`admin/bot.py`), пока с одними приглашениями, – та же логика, что у `invite.sh` (`admin/invites.py`). Токен в `deploy/secrets.env`,
   только `enc:`. Нет токена или сети `egress-busy-chat-admin-bot` – профиль compose выключен, стек ставится без бота.
+- Страничка админ-бота – `admin/page/` (Svelte, Vite), API – `admin/api.py`. Новый раздел: компонент в `src/sections/`, строка
+  в `src/sections.js`, запрос в `src/api.js`, действие в `ROUTES`. Потом `npm ci && npm run build` в `admin/page` и коммит
+  `dist/`: CI сверяет. Вид и движения – по Деловому саду (`busy-garden`), таблица в `docs/branding.md`.
+- Бота в сеть `edge` не подключать: оттуда выход в интернет мимо `egress-proxy`. Запросы странички передаёт `router`.
 - Звонок в Element Web идёт во вложенном окне: карточке нужен `X_FRAME_OPTIONS=SAMEORIGIN` (infra-vps).
 - Предел файла записан дважды: `infra/service.env` и `config/homeserver.yaml.tmpl`.
 - Деплой сначала поднимает стек, потом регистрирует адрес: nginx не принимает имя, которого ещё нет в `edge`.

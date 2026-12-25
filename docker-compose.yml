@@ -16,6 +16,7 @@ services:
     volumes:
       - ./config/router:/etc/nginx/conf.d:ro
       - ./brand/public:/brand:ro
+      - ./admin/page/dist:/page:ro
       - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/router:/run/router:ro
     expose: ["8080"]
     healthcheck:
@@ -32,6 +33,7 @@ services:
         aliases: [forget-me-not]
       edge:
         aliases: [busy-chat-app]
+      admin-api:
 
   postgres:
     image: postgres:17-alpine
@@ -126,7 +128,7 @@ services:
 
   # Админ-бот в Телеграме: docs/operations.md. Включает его deploy/prepare.py, когда вписан токен.
   # Образ Synapse взят ради Python и psycopg2. Наружу – только через egress-proxy из infra-vps и только в Telegram,
-  # внутри – только к базе, под ролью, которой видны одни коды.
+  # внутри – только к базе, под ролью, которой видны одни коды. Страничка (api.py) принимает запросы от router.
   admin-bot:
     profiles: [admin-bot]
     image: ghcr.io/element-hq/synapse:v1.167.1
@@ -145,6 +147,7 @@ services:
       HTTPS_PROXY: http://egress-proxy:3128
     volumes:
       - ./admin:/app:ro
+      - ./brand/public:/brand:ro
       - ${BUSY_CHAT_DATA_DIR:-/srv/services/busy-chat}/config/admin-bot:/config:ro
     healthcheck:
       test: ["CMD-SHELL", "[ $$(($$(date +%s) - $$(stat -c %Y /tmp/alive))) -lt 180 ]"]
@@ -154,10 +157,13 @@ services:
       start_interval: 1s
     labels:
       busy-chat.config: ${CONFIG_HASH:-}
-    networks: [bot-db, admin-bot-egress]
+    networks: [bot-db, admin-api, admin-bot-egress]
 
 networks:
   bot-db:
+    internal: true
+  # Router передаёт боту запросы странички. В edge бота нет: оттуда прямой выход в интернет мимо egress-proxy.
+  admin-api:
     internal: true
   admin-bot-egress:
     external: true

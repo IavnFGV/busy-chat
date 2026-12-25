@@ -13,10 +13,7 @@ import time
 
 PEOPLE, DAYS = 1, 1          # обычное приглашение: один человек, ровно 24 часа
 FAMILY, FAMILY_DAYS = 5, 7   # на семью
-TEXT = """Приглашаю в «Незабудку», наш семейный чат. Откройте ссылку, придумайте имя и пароль:
-{link}
-
-Ссылка {people}, действует {term}."""
+HELLO = "Приглашаю в «Незабудку», наш семейный чат. Откройте ссылку, придумайте имя и пароль"
 
 
 def count(n, one, few, many):
@@ -31,9 +28,22 @@ def term(days):
     return "сутки" if days == 1 else count(days, "день", "дня", "дней")
 
 
-def text(address, code, end, people, days):
+def link(address, code, end):
     """Код и срок стоят после «#»: эту часть адреса браузер на сервер не отправляет, и в журналы она не попадает."""
-    return TEXT.format(link=f"{address}/invite/#{code}-{end}", people=scope(people), term=term(days))
+    return f"{address}/invite/#{code}-{end}"
+
+
+def text(address, code, end, people, days):
+    return f"{HELLO}:\n{link(address, code, end)}\n\nСсылка {scope(people)}, действует {term(days)}."
+
+
+def about(people, days):
+    return f"действует {term(days)}, " + ("для одного человека" if people == 1 else scope(people))
+
+
+def share(people, days):
+    """Слова для «Отправить» в Telegram: ссылку он ставит перед ними сам."""
+    return f"{HELLO}. Ссылка {about(people, days)}."
 
 
 def bot_password(postgres_password):
@@ -92,6 +102,8 @@ def codes(db):
 SETUP = """
 CREATE SCHEMA IF NOT EXISTS admin_bot;
 CREATE TABLE IF NOT EXISTS admin_bot.told (user_id text PRIMARY KEY);
+-- Что бот уже сделал один раз, например какую картинку себе поставил.
+CREATE TABLE IF NOT EXISTS admin_bot.marks (name text PRIMARY KEY, value text NOT NULL);
 -- Кто по какому коду вошёл. Сама таблица сессий боту закрыта: в ней хэши паролей.
 -- Функция, а не VIEW: VIEW не дал бы Synapse менять свою таблицу при обновлении.
 CREATE OR REPLACE FUNCTION admin_bot.used() RETURNS TABLE (code text, user_id text)
@@ -103,6 +115,7 @@ REVOKE ALL ON FUNCTION admin_bot.used() FROM PUBLIC;
 GRANT USAGE ON SCHEMA admin_bot TO admin_bot;
 GRANT EXECUTE ON FUNCTION admin_bot.used() TO admin_bot;
 GRANT SELECT, INSERT ON admin_bot.told TO admin_bot;
+GRANT SELECT, INSERT, UPDATE ON admin_bot.marks TO admin_bot;
 GRANT SELECT, INSERT, UPDATE (expiry_time) ON public.registration_tokens TO admin_bot;
 """
 

@@ -61,14 +61,29 @@ const icon = (size, share, round) => svg(plate(size, round) + '\n'
 const logo = () => icon(1024, .76, .22);   // с подложкой: виден и на светлом, и на тёмном
 
 
-// Движение цветка в Element. Формулы – из states макета. Не нашлось место или что-то сломалось – нет только украшения.
-
-// ---- Логотип: при появлении раскрывается, под мышью, при касании и при фокусе его качает ветерок ----
-const LOGO = 'img[src$="/brand/logo.svg"]', OPENING = 4 * .14 + .7, FADE = .6, TOUCH = 1500;
-const still = matchMedia('(prefers-reduced-motion: reduce)');
-const live = new Map();   // картинка Element → её живой цветок
+// Движения Незабудки: формулы и времена, без страницы и без кадров. Берут их motion.mjs (чат) и admin/page (страничка
+// админ-бота). Формулы – из states макета docs/mockups/nezabudka.html, время в секундах, i – номер лепестка.
 const ease = (t) => t < 0 ? 0 : t > 1 ? 1 : 1 - (1 - t) ** 3;
 const smooth = (t) => t * t * (3 - 2 * t);
+const spring = (t) => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.cos(t * TAU * 1.25) * (1 - t) ** 2;
+
+// Раскрывается по кругу, розовый последним. Ветер: FADE – за сколько набирает силу и стихает, TOUCH – сколько дует от касания.
+const OPENING = 4 * .14 + .7, FADE = .6, TOUCH = 1500, NEWS = 1.1;
+const opening = (t, i) => ease((t - (i - HERO + 4) % 5 * .14) / .7);
+const sway = (t, i, strength) => .05 * smooth(strength) * Math.sin(t * 2.4 + i * .5);
+const states = {
+  type: (t) => (i) => { const p = ((t / 1.5 - i / 5) % 1 + 1) % 1; return { open: p < .4 ? 1 - .45 * Math.sin(p / .4 * Math.PI) : 1 }; },
+  call: (t) => (i) => { const c = t % 2, k = c < 1.1 ? Math.sin(c / 1.1 * TAU * 3) * (1 - c / 1.1) : 0; return { swing: k * (i === HERO ? .3 : .13) }; },
+  msg: (t) => (i) => i === HERO ? { open: spring(t / NEWS) } : {},
+};
+
+
+// Движение цветка в Element. Формулы – в moves.mjs. Не нашлось место или что-то сломалось – нет только украшения.
+
+// ---- Логотип: при появлении раскрывается, под мышью, при касании и при фокусе его качает ветерок ----
+const LOGO = 'img[src$="/brand/logo.svg"]';
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const live = new Map();   // картинка Element → её живой цветок
 
 function enliven(img) {
   const holder = document.createElement('div');
@@ -82,8 +97,8 @@ function enliven(img) {
 
   const draw = () => {
     const d = [0, 1, 2, 3, 4].flatMap((i) => petalPaths(ICON, i, {
-      open: ease((opened - (i - HERO + 4) % 5 * .14) / .7),
-      swing: .05 * smooth(wind) * Math.sin(time * 2.4 + i * .5),
+      open: opening(opened, i),
+      swing: sway(time, i, wind),
     }));
     paths.forEach((path, k) => path.setAttribute('d', d[k]));
   };
@@ -129,13 +144,6 @@ function enliven(img) {
 }
 
 // ---- Маленькие цветки в чате ----
-const spring = (t) => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.cos(t * TAU * 1.25) * (1 - t) ** 2;
-// Формулы – states.type, states.call и states.msg макета: по времени в секундах – поза каждого лепестка.
-const states = {
-  type: (t) => (i) => { const p = ((t / 1.5 - i / 5) % 1 + 1) % 1; return { open: p < .4 ? 1 - .45 * Math.sin(p / .4 * Math.PI) : 1 }; },
-  call: (t) => (i) => { const c = t % 2, k = c < 1.1 ? Math.sin(c / 1.1 * TAU * 3) * (1 - c / 1.1) : 0; return { swing: k * (i === HERO ? .3 : .13) }; },
-  msg: (t) => (i) => i === HERO ? { open: spring(t / 1.1) } : {},
-};
 const LIVE = { blue: 'var(--brand-blue)', pink: 'var(--brand-pink)', eye: 'var(--brand-eye)' };   // цвета темы – в brand.css
 
 function bud(size) {
@@ -176,7 +184,7 @@ function unread(item) {
   let node = item.querySelector('.brand-bud');
   if (!count) return node?.remove();
   if (!node) slot.prepend(node = bud(16));
-  if (count > before) play(node, 16, states.msg, 1.1);
+  if (count > before) play(node, 16, states.msg, NEWS);
 }
 
 // ---- Где что оживлять ----

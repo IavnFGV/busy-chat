@@ -82,17 +82,26 @@ db.cursor().execute(${JSON.stringify(query)})`);
   check(python('import socket; socket.create_connection(("synapse", 8008), 3)').status > 0, 'боту доступен Synapse');
   console.log('ok   права бота: только коды и Telegram');
 
-  const dress = async () => (await state()).sent.filter((m) => m.method.startsWith('setMy')).map((m) => m.method).sort().join();
+  const dress = async () => (await state()).sent.filter((m) => m.method.startsWith('setMy') && m.method !== 'setMyProfilePhoto').map((m) => m.method).sort().join();
   const once = 'setMyCommands,setMyDescription,setMyName,setMyShortDescription';
   check(await dress() === once, `оформление: ${await dress()}`);
   compose('restart', 'admin-bot');
   await write('/start');
   await answers(1, 'после перезапуска');   // и ни одного повторного сообщения о новом человеке
   check(await dress() === once, 'оформление выставлено заново');
+  // Картинка: первый раз поддельный Telegram отказал, со следующей попытки она стоит, и больше её не трогают.
+  const photos = async () => (await state()).sent.filter((m) => m.method === 'setMyProfilePhoto');
+  for (let i = 0; i < 120 && !(await photos()).some((m) => m.accepted); i++) await new Promise((r) => setTimeout(r, 500));
+  compose('restart', 'admin-bot');
+  await write('/start');
+  await answers(1, 'после второго перезапуска');
+  await new Promise((r) => setTimeout(r, 1500));
+  const list = await photos();
+  check(list.every((m) => m.good) && !list[0].accepted && list.filter((m) => m.accepted).length === 1 && list.at(-1).accepted, `картинка: ${JSON.stringify(list)}`);
   const log = compose('logs', '--no-log-prefix', 'admin-bot');
   check(log.includes('бот запущен') && !log.includes('test-token') && !/\d{4}-\d{4}-\d{4}-\d{4}/.test(log) && !log.includes(tag), `в журнале лишнее:\n${log}`);
   check(!(await state()).refused.length, 'бот просился не в Telegram');
-  console.log('ok   оформление выставлено один раз, после перезапуска ничего не повторяется, в журнале нет токена, кодов и имён');
+  console.log('ok   оформление и картинка выставлены один раз, отказ Telegram боту не мешает, после перезапуска ничего не повторяется, в журнале нет токена, кодов и имён');
 } catch (error) {
   console.error('FAIL', error.message);
   console.error(compose('logs', '--tail', '20', 'admin-bot', 'telegram'));

@@ -36,15 +36,16 @@ def read_env(path):
 
 
 def public_address():
-    """Адрес как у infra-vps-register: из карточки и /etc/default/infra-vps-node."""
+    """Адреса чата и странички админ-бота, как у infra-vps-register: из карточек и /etc/default/infra-vps-node."""
     node = {**read_env(Path("/etc/default/infra-vps-node")), **os.environ}
     ip = node.get("SERVER_PUBLIC_IP")
     if not ip:
         sys.exit("SERVER_PUBLIC_IP неизвестен: нет /etc/default/infra-vps-node (bootstrap infra-vps)")
-    card = read_env(ROOT / "infra" / "service.env")
-    host = os.environ.get("BUSY_CHAT_PUBLIC_HOST") or card.get("DOMAIN") or string.Template(
-        card["DOMAIN_TEMPLATE"]).substitute(SERVER_PUBLIC_IP=ip, SERVER_PUBLIC_IP_DASHED=ip.replace(".", "-"))
-    return ip, host
+    def host(name, override):
+        card = read_env(ROOT / "infra" / name)
+        return os.environ.get(override) or card.get("DOMAIN") or string.Template(
+            card["DOMAIN_TEMPLATE"]).substitute(SERVER_PUBLIC_IP=ip, SERVER_PUBLIC_IP_DASHED=ip.replace(".", "-"))
+    return ip, host("service.env", "BUSY_CHAT_PUBLIC_HOST"), host("admin.env", "BUSY_CHAT_ADMIN_HOST")
 
 
 def write(path, text, mode=0o600):
@@ -122,7 +123,7 @@ def ensure_secrets(data):
 def main():
     data = Path(os.environ.get("BUSY_CHAT_DATA_DIR", "/srv/services/busy-chat"))
     data.mkdir(parents=True, exist_ok=True)
-    ip, host = public_address()
+    ip, host, admin_host = public_address()
     sec = ensure_secrets(data)
     (data / "media").mkdir(exist_ok=True)
     (data / "backups").mkdir(exist_ok=True)
@@ -150,9 +151,10 @@ def main():
     files["router/internal.crt"] = sec["internal.crt"]
     files["lk-jwt/ca/internal-ca.crt"] = sec["internal-ca.crt"]
     files["router/internal.key"] = sec["internal.key"]
+    files["router/admin-name.conf"] = f"server_name {admin_host.split(':')[0]};\n"   # по нему router отличает страничку от чата
     bot, reason = bot_settings()
     files["admin-bot/bot.json"] = json.dumps(
-        {"token": bot[0], "owner": bot[1], "address": f"https://{host}",
+        {"token": bot[0], "owner": bot[1], "address": f"https://{host}", "page": f"https://{admin_host}/",
          "db_password": bot_password(sec["postgres_password"])} if bot else {})
     # Эти контейнеры читают не от uid 1000. Снаружи файлы закрывает сам каталог config (0700).
     public = ("web/", "router/", "postgres/")
@@ -165,7 +167,7 @@ def main():
     for target in sorted(files):
         digest.update(target.encode() + b"\0" + files[target].encode() + b"\0")
     for path in [ROOT / "config/router/default.conf", *sorted(ROOT.glob("admin/*.py")),
-                 *sorted(p for p in brand.rglob("*") if p.is_file())]:
+                 *sorted(p for folder in (ROOT / "admin/page/dist", brand) for p in folder.rglob("*") if p.is_file())]:
         digest.update(str(path.relative_to(ROOT)).encode() + b"\0" + path.read_bytes() + b"\0")
     env = ROOT / ".env"
     kept = [l for l in (env.read_text().splitlines() if env.exists() else [])
@@ -176,7 +178,7 @@ def main():
                                  f"BUSY_CHAT_DATA_DIR={data}",
                                  f"COMPOSE_PROFILES={'admin-bot' if bot else ''}", f"CONFIG_HASH={digest.hexdigest()[:16]}"]) + "\n")
     print(f"Настройки готовы: https://{host}, данные в {data}")
-    print(f"Бот приглашений: {reason if bot else 'выключен, ' + reason}")
+    print(f"Админ-бот: {reason if bot else 'выключен, ' + reason}")
 
 
 if __name__ == "__main__":

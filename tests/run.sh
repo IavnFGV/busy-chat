@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Поднимает чат целиком в отдельном проекте compose и проверяет его. Рабочий стек не трогает.
-#   tests/run.sh           всё: вход, файлы, бренд, бот и приглашение, звонок двух браузеров, копия, восстановление
+#   tests/run.sh           всё: вход, файлы, бренд, админ-бот и его страничка, приглашение, звонок двух браузеров, копия, восстановление
 #   KEEP=1 tests/run.sh    не убирать стенд
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export COMPOSE_PROJECT_NAME=busy-chat-test EDGE_NETWORK=busy-chat-test-edge
 export COMPOSE_FILE=docker-compose.yml:docker-compose.test.yml
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/busy-chat-test.XXXXXX")"
-export BUSY_CHAT_DATA_DIR="${WORK}/data" SERVER_PUBLIC_IP=127.0.0.1 BUSY_CHAT_PUBLIC_HOST=chat.test:8443
+export BUSY_CHAT_DATA_DIR="${WORK}/data" SERVER_PUBLIC_IP=127.0.0.1 BUSY_CHAT_PUBLIC_HOST=chat.test:8443 BUSY_CHAT_ADMIN_HOST=chat-admin.test:8443
 export RESTORE_NO_SUDO=1
 export EGRESS_NETWORK=busy-chat-test-egress ADMIN_BOT_TOKEN=123456:test-token ADMIN_BOT_OWNER_ID=777
 wipe() { docker run --rm -v "${WORK}:/w" nginx:1.31-alpine sh -c 'rm -rf /w/data*' >/dev/null 2>&1 || true; }
@@ -21,6 +21,8 @@ cleanup() {
   exit $code
 }
 trap cleanup EXIT
+python3 tests/page_api.py & quick=$!   # стенд им не нужен
+tests/register-admin.sh
 step() { printf '\n== %s (%ss)\n' "$*" "${SECONDS}"; }
 
 tls() {
@@ -42,8 +44,13 @@ scripts/add-user.sh maria test-pass-maria >/dev/null
 
 step "Сервер, файлы, пропуск в звонок"
 python3 tests/api.py before "${WORK}/state.json"
-step "Бренд"; node tests/brand.mjs
-step "Бот приглашений"; node tests/bot.mjs
+step "Бренд и страничка админ-бота"
+wait "${quick}"
+node tests/page.mjs > "${WORK}/page.log" 2>&1 & page=$!   # друг другу не мешают
+node tests/brand.mjs || { wait "${page}" || true; cat "${WORK}/page.log"; exit 1; }
+wait "${page}" || { cat "${WORK}/page.log"; exit 1; }
+cat "${WORK}/page.log"
+step "Админ-бот"; node tests/bot.mjs
 step "Приглашение по коду"; node tests/invite.mjs
 if [[ -z "${SKIP_CALL:-}" ]]; then step "Звонок двух браузеров"; node tests/call.mjs; fi
 
