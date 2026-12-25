@@ -1,12 +1,12 @@
-// Телеграм-бот приглашений. Telegram поддельный (tests/telegram.py), остальное настоящее: код от бота регистрирует человека.
+// Админ-бот в Телеграме. Telegram поддельный (tests/telegram.py), остальное настоящее: код от бота регистрирует человека.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { request } from 'playwright';
 
-const OWNER = +process.env.INVITE_BOT_OWNER_ID, STRANGER = 999, tag = Date.now().toString(36);
+const OWNER = +process.env.ADMIN_BOT_OWNER_ID, STRANGER = 999, tag = Date.now().toString(36);
 const check = (ok, text) => { if (!ok) throw new Error(text); };
 const api = await request.newContext({ baseURL: 'https://127.0.0.1:8443', ignoreHTTPSErrors: true });
 const compose = (...args) => execFileSync('docker', ['compose', ...args], { encoding: 'utf8' });
-const python = (code) => spawnSync('docker', ['compose', 'exec', '-T', 'invite-bot', 'python', '-c', code], { encoding: 'utf8' });
+const python = (code) => spawnSync('docker', ['compose', 'exec', '-T', 'admin-bot', 'python', '-c', code], { encoding: 'utf8' });
 
 const state = async () => (await api.get('http://127.0.0.1:8444/sent')).json();
 const push = (data) => api.post('http://127.0.0.1:8444/push', { data });
@@ -70,7 +70,7 @@ try {
   // Что бот может, если его взломают: только коды. Ни базы целиком, ни интернета, ни своих файлов.
   const sql = (query) => python(`import sys; sys.path.insert(0, "/app")
 import json, psycopg2
-db = psycopg2.connect(host="postgres", user="invite_bot", password=json.load(open("/config/bot.json"))["db_password"], dbname="synapse")
+db = psycopg2.connect(host="postgres", user="admin_bot", password=json.load(open("/config/bot.json"))["db_password"], dbname="synapse")
 db.cursor().execute(${JSON.stringify(query)})`);
   check(sql('SELECT token FROM registration_tokens').status === 0, 'боту не видны коды');
   for (const query of ['SELECT name FROM users', 'SELECT serverdict FROM ui_auth_sessions', 'SELECT token FROM access_tokens',
@@ -82,20 +82,29 @@ db.cursor().execute(${JSON.stringify(query)})`);
   check(python('import socket; socket.create_connection(("synapse", 8008), 3)').status > 0, 'боту доступен Synapse');
   console.log('ok   права бота: только коды и Telegram');
 
-  const dress = async () => (await state()).sent.filter((m) => m.method.startsWith('setMy')).map((m) => m.method).sort().join();
+  const dress = async () => (await state()).sent.filter((m) => m.method.startsWith('setMy') && m.method !== 'setMyProfilePhoto').map((m) => m.method).sort().join();
   const once = 'setMyCommands,setMyDescription,setMyName,setMyShortDescription';
   check(await dress() === once, `оформление: ${await dress()}`);
-  compose('restart', 'invite-bot');
+  compose('restart', 'admin-bot');
   await write('/start');
   await answers(1, 'после перезапуска');   // и ни одного повторного сообщения о новом человеке
   check(await dress() === once, 'оформление выставлено заново');
-  const log = compose('logs', '--no-log-prefix', 'invite-bot');
+  // Картинка: первый раз поддельный Telegram отказал, со следующей попытки она стоит, и больше её не трогают.
+  const photos = async () => (await state()).sent.filter((m) => m.method === 'setMyProfilePhoto');
+  for (let i = 0; i < 120 && !(await photos()).some((m) => m.accepted); i++) await new Promise((r) => setTimeout(r, 500));
+  compose('restart', 'admin-bot');
+  await write('/start');
+  await answers(1, 'после второго перезапуска');
+  await new Promise((r) => setTimeout(r, 1500));
+  const list = await photos();
+  check(list.every((m) => m.good) && !list[0].accepted && list.filter((m) => m.accepted).length === 1 && list.at(-1).accepted, `картинка: ${JSON.stringify(list)}`);
+  const log = compose('logs', '--no-log-prefix', 'admin-bot');
   check(log.includes('бот запущен') && !log.includes('test-token') && !/\d{4}-\d{4}-\d{4}-\d{4}/.test(log) && !log.includes(tag), `в журнале лишнее:\n${log}`);
   check(!(await state()).refused.length, 'бот просился не в Telegram');
-  console.log('ok   оформление выставлено один раз, после перезапуска ничего не повторяется, в журнале нет токена, кодов и имён');
+  console.log('ok   оформление и картинка выставлены один раз, отказ Telegram боту не мешает, после перезапуска ничего не повторяется, в журнале нет токена, кодов и имён');
 } catch (error) {
   console.error('FAIL', error.message);
-  console.error(compose('logs', '--tail', '20', 'invite-bot', 'telegram'));
+  console.error(compose('logs', '--tail', '20', 'admin-bot', 'telegram'));
   process.exitCode = 1;
 } finally {
   await api.dispose();

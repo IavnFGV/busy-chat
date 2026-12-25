@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Поднимает чат целиком в отдельном проекте compose и проверяет его. Рабочий стек не трогает.
-#   tests/run.sh           всё: вход, файлы, бренд, бот и приглашение, звонок двух браузеров, копия, восстановление
+#   tests/run.sh           всё: вход, файлы, бренд, админ-бот и его страничка, приглашение, звонок двух браузеров, копия, восстановление
 #   KEEP=1 tests/run.sh    не убирать стенд
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export COMPOSE_PROJECT_NAME=busy-chat-test EDGE_NETWORK=busy-chat-test-edge
 export COMPOSE_FILE=docker-compose.yml:docker-compose.test.yml
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/busy-chat-test.XXXXXX")"
-export BUSY_CHAT_DATA_DIR="${WORK}/data" SERVER_PUBLIC_IP=127.0.0.1 BUSY_CHAT_PUBLIC_HOST=chat.test:8443
+export BUSY_CHAT_DATA_DIR="${WORK}/data" SERVER_PUBLIC_IP=127.0.0.1 BUSY_CHAT_PUBLIC_HOST=chat.test:8443 BUSY_CHAT_ADMIN_HOST=chat-admin.test:8443
 export RESTORE_NO_SUDO=1
-export EGRESS_NETWORK=busy-chat-test-egress INVITE_BOT_TOKEN=123456:test-token INVITE_BOT_OWNER_ID=777
+export EGRESS_NETWORK=busy-chat-test-egress ADMIN_BOT_TOKEN=123456:test-token ADMIN_BOT_OWNER_ID=777
 wipe() { docker run --rm -v "${WORK}:/w" nginx:1.31-alpine sh -c 'rm -rf /w/data*' >/dev/null 2>&1 || true; }
 cleanup() {
   code=$?
-  if [[ $code -ne 0 ]]; then docker compose logs --tail 40 synapse lk-jwt-service livekit router invite-bot || true; fi
+  if [[ $code -ne 0 ]]; then docker compose logs --tail 40 synapse lk-jwt-service livekit router admin-bot || true; fi
   [[ -n "${KEEP:-}" ]] && { echo "Стенд оставлен: ${WORK}"; exit $code; }
   docker compose --profile '*' down -v --remove-orphans >/dev/null 2>&1 || true
   docker network rm "${EDGE_NETWORK}" "${EGRESS_NETWORK}" >/dev/null 2>&1 || true
@@ -21,6 +21,8 @@ cleanup() {
   exit $code
 }
 trap cleanup EXIT
+python3 tests/page_api.py & quick=$!   # стенд им не нужен
+tests/register-admin.sh
 step() { printf '\n== %s (%ss)\n' "$*" "${SECONDS}"; }
 
 tls() {
@@ -42,8 +44,13 @@ scripts/add-user.sh maria test-pass-maria >/dev/null
 
 step "Сервер, файлы, пропуск в звонок"
 python3 tests/api.py before "${WORK}/state.json"
-step "Бренд"; node tests/brand.mjs
-step "Бот приглашений"; node tests/bot.mjs
+step "Бренд и страничка админ-бота"
+wait "${quick}"
+node tests/page.mjs > "${WORK}/page.log" 2>&1 & page=$!   # друг другу не мешают
+node tests/brand.mjs || { wait "${page}" || true; cat "${WORK}/page.log"; exit 1; }
+wait "${page}" || { cat "${WORK}/page.log"; exit 1; }
+cat "${WORK}/page.log"
+step "Админ-бот"; node tests/bot.mjs
 step "Приглашение по коду"; node tests/invite.mjs
 if [[ -z "${SKIP_CALL:-}" ]]; then step "Звонок двух браузеров"; node tests/call.mjs; fi
 
@@ -60,7 +67,7 @@ part="$(find "${WORK}/sync/backups" -name '*.from-*' -printf '%s')"
 [[ -n "${full}" && -n "${part}" && "${part}" -lt $((full / 2)) ]] || { echo "Копия изменений не меньше полной" >&2; exit 1; }
 
 step "Восстановление на пустом месте, без токена бота"
-unset INVITE_BOT_TOKEN INVITE_BOT_OWNER_ID
+unset ADMIN_BOT_TOKEN ADMIN_BOT_OWNER_ID
 docker compose down >/dev/null 2>&1
 mv "${BUSY_CHAT_DATA_DIR}" "${WORK}/data-old"
 # restore поднимает и стенд с TLS: его файлы кладём заранее, как другой сервис.
@@ -68,8 +75,33 @@ sed "s#\${BUSY_CHAT_DATA_DIR}/tls#${WORK}/data-old/tls#g" docker-compose.test.ym
 sed -i "s#\./tests/#${PWD}/tests/#" "${WORK}/restored.yml"
 COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml" deploy/restore.sh --from "${WORK}/sync"
 python3 tests/api.py after "${WORK}/state.json"
-[[ "$(docker compose ps --services)" != *invite-bot* ]] || { echo "Бот запущен без токена" >&2; exit 1; }
+[[ "$(docker compose ps --services)" != *admin-bot* ]] || { echo "Бот запущен без токена" >&2; exit 1; }
 if COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml" deploy/restore.sh --from "${WORK}/sync" 2>/dev/null; then
   echo "restore.sh не должен молча заменять живые данные" >&2; exit 1
 fi
+step "После переезда включаем бота, как deploy.sh"
+export ADMIN_BOT_TOKEN=123456:test-token ADMIN_BOT_OWNER_ID=777
+(
+  export COMPOSE_FILE="docker-compose.yml:${WORK}/restored.yml"
+  python3 deploy/prepare.py
+  docker compose up -d --wait --wait-timeout 180
+  scripts/invite.sh setup-bot
+  # Роли в копии нет, её права должен вернуть setup-bot: всё, что бот делает в базе, под его же ролью.
+  docker compose exec -T admin-bot python -B - <<'PY'
+import sys
+sys.path.insert(0, "/app")
+import bot, invites
+code, _ = bot.with_database(lambda db: invites.create(db, 1, 1))
+assert bot.with_database(lambda db: any(row[0] == code for row in invites.codes(db)))
+assert bot.with_database(lambda db: invites.close(db, code))
+bot.with_database(bot.photo)
+def used(db):
+    with db.cursor() as cur:
+        cur.execute("SELECT count(*) FROM admin_bot.used()")
+        cur.execute("INSERT INTO admin_bot.told VALUES ('@move:test')")
+bot.with_database(used)
+PY
+  docker compose exec -T router wget -qO- http://admin-bot:8080/api/health | grep -q true
+)
+echo "ok   бот и страничка работают на восстановленной базе"
 step "Всё прошло"

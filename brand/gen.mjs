@@ -1,6 +1,6 @@
 // Рисует бренд «Незабудка» и готовит файлы для веб-версии. Запуск: npm ci && node brand/gen.mjs
 // Исходники (*.svg) – в brand/, готовое для сервера – в brand/public/, контрольный лист – docs/images/brand-sheet.png.
-// Сам цветок и его цвета – в flower.mjs, движение – в motion.mjs.
+// Сам цветок и его цвета – в flower.mjs, движение – в moves.mjs (формулы) и motion.mjs (чат).
 import sharp from 'sharp';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DARK, FIELD, ICON, LIGHT, PLATE, flower, icon, logo, placed, plate, svg } from './flower.mjs';
@@ -33,9 +33,11 @@ for (const size of [120, 144, 152, 180, 512, 1024]) writeFileSync(`${PUBLIC}icon
 writeFileSync(`${PUBLIC}icons/24.png`, await png(source['mark-small.svg'], 24));
 writeFileSync(`${PUBLIC}icons/app-logo.png`, await png(icon(1024, .76, .22), 512));
 writeFileSync(`${PUBLIC}logo.svg`, logo());
-// Скрипт движения – один файл без import: два исходника подряд, поэтому рисунок в нём тот же, что в logo.svg.
+// Картинка админ-бота: Telegram берёт только JPG и обрезает по кругу, поэтому цветок мельче.
+writeFileSync(`${PUBLIC}icons/bot.jpg`, await sharp(Buffer.from(icon(1024, .62, 0))).resize(640, 640).jpeg({ quality: 90, mozjpeg: true }).toBuffer());
+// Скрипт движения – один файл без import: три исходника подряд, поэтому рисунок в нём тот же, что в logo.svg.
 const plain = (file) => readFileSync(HERE + file, 'utf8').replace(/^import .*\n/gm, '').replace(/^export /gm, '');
-writeFileSync(`${PUBLIC}brand.js`, `// Создаёт brand/gen.mjs, руками не править.\n(() => {\n${plain('flower.mjs')}\n${plain('motion.mjs')}})();\n`);
+writeFileSync(`${PUBLIC}brand.js`, `// Создаёт brand/gen.mjs, руками не править.\n(() => {\n${plain('flower.mjs')}\n${plain('moves.mjs')}\n${plain('motion.mjs')}})();\n`);
 writeFileSync(`${PUBLIC}background.jpg`, await sharp(Buffer.from(source['background.svg'])).jpeg({ quality: 86, mozjpeg: true }).toBuffer());
 writeFileSync(`${PUBLIC}manifest.json`, JSON.stringify({
   name: 'Незабудка', short_name: 'Незабудка', description: 'Семейный чат', lang: 'ru', display: 'standalone',

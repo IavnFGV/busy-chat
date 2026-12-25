@@ -11,7 +11,7 @@ services:
       default: {aliases: [chat.test]}
   # Вместо egress-proxy из infra-vps и самого Telegram: tests/telegram.py. Бот об этом не знает.
   telegram:
-    profiles: [invite-bot]
+    profiles: [admin-bot]
     image: ghcr.io/element-hq/synapse:v1.167.1
     entrypoint: ["python", "-B", "/telegram.py"]
     init: true
@@ -26,8 +26,8 @@ services:
       start_interval: 1s
     networks:
       default:
-      invite-bot-egress: {aliases: [egress-proxy]}
-  invite-bot:
+      admin-bot-egress: {aliases: [egress-proxy]}
+  admin-bot:
     environment:
       SSL_CERT_FILE: /tls/tls-telegram-ca.crt
     volumes:

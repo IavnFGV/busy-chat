@@ -56,12 +56,25 @@ class Proxy(Handler):
     def do_POST(self):
         if not self.path.startswith(f"/bot{TOKEN}/"):
             return self.reply({"ok": False}, 401)
-        method, body = self.path.rsplit("/", 1)[1], self.body()
+        method = self.path.rsplit("/", 1)[1]
+        if method == "setMyProfilePhoto":   # приходит формой; первый раз отказываем: боту это не должно мешать
+            data = self.rfile.read(int(self.headers["Content-Length"]))
+            head, _, rest = data.partition(b'name="file"; filename="photo.jpg"\r\nContent-Type: image/jpeg\r\n\r\n')
+            good = (self.headers["Content-Type"].startswith("multipart/form-data; boundary=") and rest.startswith(b"\xff\xd8\xff")
+                    and b'name="photo"\r\n\r\n{"type": "static", "photo": "attach://file"}' in head)
+            first = not any(m["method"] == method for m in sent)
+            sent.append({"method": method, "good": good, "accepted": good and not first})
+            return self.reply({"ok": good and not first, "result": True}, 200 if good and not first else 400)
+        body = self.body()
         if method.startswith("getMy"):   # getMyName → {"name": …}, getMyCommands → список
             what = method.removeprefix("getMy")
             return self.reply({"ok": True, "result": profile.get(what, [] if what == "Commands" else {})})
         if method.startswith("setMy"):
             profile[method.removeprefix("setMy")] = body.get("commands", body)
+        if method == "getChatMenuButton":
+            return self.reply({"ok": True, "result": profile.get(f"menu{body['chat_id']}", {"type": "commands"})})
+        if method == "setChatMenuButton":
+            profile[f"menu{body['chat_id']}"] = body["menu_button"]
         if method != "getUpdates":
             sent.append({"method": method, **body})
             return self.reply({"ok": True, "result": True})

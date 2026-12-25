@@ -19,7 +19,7 @@ plugged into [infra-vps](https://github.com/IavnFGV/infra-vps).
 | --- | --- |
 | Synapse, PostgreSQL | Server and database |
 | LiveKit, lk-jwt-service | Calls: video forwarding and room access |
-| invite-bot | Invitations through Telegram, optional |
+| admin-bot | Administration through Telegram: invitations so far, optional |
 | Element Web | Chat in the browser, in [our own design](docs/branding.md) (in Russian) |
 | router (nginx) | One entrance for all parts |
 
@@ -39,6 +39,11 @@ plugged into [infra-vps](https://github.com/IavnFGV/infra-vps).
 person for 24 hours. A button makes one for a family: five people, 7 days. When the person creates an account, the bot
 tells you the username.
 The bot answers only the owner. How to turn it on: [docs/operations.md](docs/operations.md#бот-приглашений) (in Russian).
+
+Or tap "Управление" (Manage) next to the message field: a page opens with one big button. From there you can send, copy or
+turn off the link. The page is in Russian.
+
+![Admin bot page in Russian: the invite button, and next to it a ready link](docs/images/admin-page.png)
 
 **On the server**, in `/opt/dockge/stacks/busy-chat`:
 
@@ -69,7 +74,7 @@ Starts a separate chat, checks the design, the invitation link and the bot (with
 
 ## What the server talks to
 - Notifications: through Element's service, then Google or Apple. They carry no message text.
-- Telegram: only the invitation bot, if it is on.
+- Telegram: the admin bot, if it is on. Its page loads one file from telegram.org, the Mini App script.
 - It does not connect to other Matrix servers and sends no statistics.
 
 ## Licence

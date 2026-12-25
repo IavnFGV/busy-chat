@@ -22,7 +22,24 @@ jobs:
       - name: Скрипты без ошибок
         run: |
           shellcheck deploy/*.sh scripts/*.sh tests/*.sh infra/scheduled-tasks/*.sh
-          python3 -m py_compile deploy/prepare.py invites/*.py tests/*.py
+          python3 -m py_compile deploy/prepare.py admin/*.py tests/*.py
+          python3 tests/page_api.py
+          tests/register-admin.sh
+
+  # Собранная страничка админ-бота лежит в git: сервер её не собирает. Она должна совпадать с исходниками.
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: 24}
+      - run: npm ci && npm run build
+        working-directory: admin/page
+      - name: Собранное свежее
+        run: |
+          git add -N admin/page/dist
+          git diff --exit-code --stat -- admin/page/dist || { echo "Соберите: npm run build в admin/page, и закоммитьте dist"; exit 1; }
 
   # Весь чат целиком: вход, файл 30 МБ, видеозвонок двух браузеров, копия, восстановление.
   stack:
@@ -41,7 +58,7 @@ jobs:
         with: {name: call, path: tests/results}
 
   deploy:
-    needs: [scripts, stack]
+    needs: [scripts, page, stack]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20

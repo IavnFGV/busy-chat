@@ -53,7 +53,7 @@ fi
 python3 deploy/prepare.py
 docker network inspect "${EDGE_NETWORK:-edge}" >/dev/null 2>&1 || docker network create "${EDGE_NETWORK:-edge}"
 docker compose up -d --wait --wait-timeout 120 postgres
-# Права бота приглашений (--no-privileges) вернёт deploy/deploy.sh: на новом месте его роли ещё нет.
+# Права админ-бота (--no-privileges) вернёт deploy/deploy.sh: на новом месте его роли ещё нет.
 # Разворачиваем до запуска Synapse: полный снимок, поверх него изменения.
 WORK="$(mktemp -d "${DATA_DIR}/.restore.XXXXXX")"
 trap 'rm -rf "${WORK}"' EXIT

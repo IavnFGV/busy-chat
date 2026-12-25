@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "invites"))
+sys.path.insert(0, str(ROOT / "admin"))
 from invites import bot_password  # noqa: E402
 
 SERVER_NAME = "forget-me-not"  # часть каждого аккаунта: менять нельзя
@@ -36,15 +36,16 @@ def read_env(path):
 
 
 def public_address():
-    """Адрес как у infra-vps-register: из карточки и /etc/default/infra-vps-node."""
+    """Адреса чата и странички админ-бота, как у infra-vps-register: из карточек и /etc/default/infra-vps-node."""
     node = {**read_env(Path("/etc/default/infra-vps-node")), **os.environ}
     ip = node.get("SERVER_PUBLIC_IP")
     if not ip:
         sys.exit("SERVER_PUBLIC_IP неизвестен: нет /etc/default/infra-vps-node (bootstrap infra-vps)")
-    card = read_env(ROOT / "infra" / "service.env")
-    host = os.environ.get("BUSY_CHAT_PUBLIC_HOST") or card.get("DOMAIN") or string.Template(
-        card["DOMAIN_TEMPLATE"]).substitute(SERVER_PUBLIC_IP=ip, SERVER_PUBLIC_IP_DASHED=ip.replace(".", "-"))
-    return ip, host
+    def host(name, override):
+        card = read_env(ROOT / "infra" / name)
+        return os.environ.get(override) or card.get("DOMAIN") or string.Template(
+            card["DOMAIN_TEMPLATE"]).substitute(SERVER_PUBLIC_IP=ip, SERVER_PUBLIC_IP_DASHED=ip.replace(".", "-"))
+    return ip, host("service.env", "BUSY_CHAT_PUBLIC_HOST"), host("admin.env", "BUSY_CHAT_ADMIN_HOST")
 
 
 def write(path, text, mode=0o600):
@@ -57,10 +58,10 @@ def write(path, text, mode=0o600):
 
 
 def bot_settings():
-    """Токен бота приглашений и ID владельца из deploy/secrets.env. Не вышло – бот выключен, чат ставится как обычно."""
+    """Токен админ-бота и ID владельца из deploy/secrets.env. Не вышло – бот выключен, чат ставится как обычно."""
     values = {**read_env(ROOT / "deploy/secrets.env"), **os.environ}
     out = []
-    for name in ("INVITE_BOT_TOKEN", "INVITE_BOT_OWNER_ID"):
+    for name in ("ADMIN_BOT_TOKEN", "ADMIN_BOT_OWNER_ID"):
         value = values.get(name, "")
         if value.startswith("enc:"):   # как deploy/render-env.sh в ops-agent
             key = os.environ.get("INFRA_MASTER_KEY_FILE", "/opt/infra-secrets/master.key")
@@ -74,7 +75,7 @@ def bot_settings():
         return None, "в deploy/secrets.env нет токена или ID владельца"
     if not re.fullmatch(r"\d+:[\w-]+", out[0], re.ASCII) or not re.fullmatch(r"\d+", out[1], re.ASCII):
         return None, "токен или ID владельца не похожи на настоящие"
-    network = os.environ.get("EGRESS_NETWORK", "egress-busy-chat-invite-bot")
+    network = os.environ.get("EGRESS_NETWORK", "egress-busy-chat-admin-bot")
     run = subprocess.run(["docker", "network", "inspect", network, "--format", "{{.Internal}}"], capture_output=True, text=True)
     if run.stdout.strip() != "true":
         return None, f"нет закрытой сети {network}: сначала выпустите infra-vps"
@@ -122,7 +123,7 @@ def ensure_secrets(data):
 def main():
     data = Path(os.environ.get("BUSY_CHAT_DATA_DIR", "/srv/services/busy-chat"))
     data.mkdir(parents=True, exist_ok=True)
-    ip, host = public_address()
+    ip, host, admin_host = public_address()
     sec = ensure_secrets(data)
     (data / "media").mkdir(exist_ok=True)
     (data / "backups").mkdir(exist_ok=True)
@@ -150,9 +151,10 @@ def main():
     files["router/internal.crt"] = sec["internal.crt"]
     files["lk-jwt/ca/internal-ca.crt"] = sec["internal-ca.crt"]
     files["router/internal.key"] = sec["internal.key"]
+    files["router/admin-name.conf"] = f"server_name {admin_host.split(':')[0]};\n"   # по нему router отличает страничку от чата
     bot, reason = bot_settings()
-    files["invite-bot/bot.json"] = json.dumps(
-        {"token": bot[0], "owner": bot[1], "address": f"https://{host}",
+    files["admin-bot/bot.json"] = json.dumps(
+        {"token": bot[0], "owner": bot[1], "address": f"https://{host}", "page": f"https://{admin_host}/",
          "db_password": bot_password(sec["postgres_password"])} if bot else {})
     # Эти контейнеры читают не от uid 1000. Снаружи файлы закрывает сам каталог config (0700).
     public = ("web/", "router/", "postgres/")
@@ -164,8 +166,8 @@ def main():
     digest = hashlib.sha256()
     for target in sorted(files):
         digest.update(target.encode() + b"\0" + files[target].encode() + b"\0")
-    for path in [ROOT / "config/router/default.conf", *sorted(ROOT.glob("invites/*.py")),
-                 *sorted(p for p in brand.rglob("*") if p.is_file())]:
+    for path in [ROOT / "config/router/default.conf", *sorted(ROOT.glob("admin/*.py")),
+                 *sorted(p for folder in (ROOT / "admin/page/dist", brand) for p in folder.rglob("*") if p.is_file())]:
         digest.update(str(path.relative_to(ROOT)).encode() + b"\0" + path.read_bytes() + b"\0")
     env = ROOT / ".env"
     kept = [l for l in (env.read_text().splitlines() if env.exists() else [])
@@ -174,9 +176,9 @@ def main():
     owner = data.stat()   # контейнеры работают от владельца данных, а не от зашитого номера
     write(env, "\n".join(kept + [f"STACK_UID={owner.st_uid}", f"STACK_GID={owner.st_gid}",
                                  f"BUSY_CHAT_DATA_DIR={data}",
-                                 f"COMPOSE_PROFILES={'invite-bot' if bot else ''}", f"CONFIG_HASH={digest.hexdigest()[:16]}"]) + "\n")
+                                 f"COMPOSE_PROFILES={'admin-bot' if bot else ''}", f"CONFIG_HASH={digest.hexdigest()[:16]}"]) + "\n")
     print(f"Настройки готовы: https://{host}, данные в {data}")
-    print(f"Бот приглашений: {reason if bot else 'выключен, ' + reason}")
+    print(f"Админ-бот: {reason if bot else 'выключен, ' + reason}")
 
 
 if __name__ == "__main__":
