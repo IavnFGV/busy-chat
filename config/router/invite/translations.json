@@ -17,5 +17,17 @@
   "common|homeserver": {
     "ru": "Ваш чат",
     "en": "Your chat"
+  },
+  "invite|start_conversation_name_mxid_prompt": {
+    "ru": "Начните вводить имя того, кому хотите написать.",
+    "en": "Start typing the name of the person you want to write to."
+  },
+  "invite|name_mxid_share_room": {
+    "ru": "Начните вводить имя. Здесь есть все, у кого уже есть аккаунт в этом чате.",
+    "en": "Start typing a name. Everyone who already has an account in this chat is here."
+  },
+  "invite|name_mxid_share_space": {
+    "ru": "Начните вводить имя. Здесь есть все, у кого уже есть аккаунт в этом чате.",
+    "en": "Start typing a name. Everyone who already has an account in this chat is here."
   }
 }
